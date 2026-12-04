@@ -425,7 +425,7 @@ body[data-view="trouble"] #view-trouble, body[data-view="notes"] #view-notes { d
 
 /* ---------- 실측 입력·비교 ---------- */
 .measure { display: grid; gap: 10px; }
-.mgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mf { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; min-width: 0; }
 .mf.wide { grid-column: 1 / -1; }
 .mi { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -453,7 +453,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
 .calcard { gap: 12px; }
 .calhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .calhead h2 { margin: 0; font-size: 17px; color: var(--ink); }
-.calgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.calgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .calitem { background: var(--bg); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
 .calitem .k { font-size: 12px; color: var(--muted); font-weight: 600; }
 .calitem .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -477,7 +477,6 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
 .reclist .empty { color: var(--muted); margin: 8px 0; }
 @media (max-width: 900px) {
   .mgrid { grid-template-columns: 1fr 1fr; }
-  .mgrid .mf:nth-child(3) { grid-column: 1 / -1; }
   .mf input { font-size: 16px; }
   .calgrid { grid-template-columns: 1fr; }
   .reclist { grid-template-columns: 1fr; }
@@ -490,6 +489,12 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
 
 .um-row { margin-top: 10px; }
 .um-row input { width: 84px; }
+
+/* ---------- 총 추출 시간 ---------- */
+.tt { gap: 8px; }
+.tt-cell { max-width: 240px; }
+.tt-cell input { font-size: 18px; padding: 6px 4px; }
+.tt-cell input.auto { color: var(--muted); font-weight: 500; }
 @font-face{font-family:"Brew Sans KR";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/brew-sans-kr-400.woff2) format("woff2")}
 @font-face{font-family:"Brew Sans KR";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/brew-sans-kr-500.woff2) format("woff2")}
 @font-face{font-family:"Brew Sans KR";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/brew-sans-kr-600.woff2) format("woff2")}
@@ -651,6 +656,20 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
           <div class="ptable" id="ptable" role="table" aria-label="차수별 물 양과 시간"></div>
           <div class="row-btns"><button class="btn" type="button" id="btn-even">같은 양·같은 간격으로 고르게</button></div>
           <div class="ctrl-hint" id="pt-hint"></div>
+          <div class="field tt">
+            <span class="field-label" id="lb-tt">총 추출 시간</span>
+            <div class="seg" id="seg-tt" role="group" aria-labelledby="lb-tt">
+              <button type="button" data-v="auto">모델 예측<small>분쇄·붓기로 계산</small></button>
+              <button type="button" data-v="set">직접 입력<small>레시피 시간으로 고정</small></button>
+            </div>
+            <div class="pcell tt-cell">
+              <button type="button" class="step" id="tt-dec" aria-label="총 추출 시간 5초 줄이기">−</button>
+              <input type="text" id="tt-in" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="총 추출 시간 (분:초)" aria-describedby="tt-note">
+              <button type="button" class="step" id="tt-inc" aria-label="총 추출 시간 5초 늘리기">+</button>
+            </div>
+            <div class="note" id="tt-note"></div>
+            <div class="row-btns" id="tt-fit-row" hidden><button class="btn" type="button" id="tt-fit">이 시간에 맞게 분쇄도 맞추기</button></div>
+          </div>
           <div class="pourplan" id="pourplan"></div>
           <div id="hand-only" class="field">
             <span class="field-label" id="lb-agit">붓기 세기 (교반)</span>
@@ -747,6 +766,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
                 <label class="mf" for="m-bev"><span>최종 음료 무게</span><span class="mi"><input type="number" id="m-bev" min="5" max="1500" step="1" inputmode="decimal"><em>g</em></span></label>
                 <label class="mf" for="m-tds"><span>TDS</span><span class="mi"><input type="number" id="m-tds" min="0.3" max="5" step="0.01" placeholder="1.30" inputmode="decimal"><em>%</em></span></label>
                 <label class="mf" for="m-time"><span>실제 추출 시간</span><span class="mi"><input type="text" id="m-time" inputmode="decimal" autocomplete="off" spellcheck="false"><em>분:초</em></span></label>
+                <label class="mf" for="m-um"><span>실제 분쇄 입도</span><span class="mi"><input type="number" id="m-um" min="100" max="2000" step="1" inputmode="numeric"><em>µm</em></span></label>
                 <label class="mf wide" for="m-memo"><span>원두·메모 (선택)</span><input type="text" id="m-memo" maxlength="120" autocomplete="off" placeholder="예: 비로소 에티오피아, 로스팅 10일차"></label>
               </div>
               <div class="ctrl-hint" id="m-hint"></div>
@@ -782,7 +802,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
         <label class="switch" for="cal-on"><input type="checkbox" id="cal-on"> 시뮬레이터에 반영</label>
       </div>
       <div id="cal-body"></div>
-      <p class="ctrl-hint">보정 순서: ① 핫 기록의 음료 무게로 원두가 머금는 물 → ② 실제 추출 시간으로 물이 빠지는 속도 → ③ 실측 수율로 수율 배율. 원두·그라인더가 다른 기록을 섞으면 평균으로 보정되니, 원두가 바뀌면 그 원두 기록만 "보정에 반영"을 켜 두세요. 끄면 언제든 기본 모델로 돌아가요.</p>
+      <p class="ctrl-hint">보정 순서: ⓪ 실제 분쇄 입도로 그라인더별 µm 환산 → ① 핫 기록의 음료 무게로 원두가 머금는 물 → ② 실제 추출 시간으로 물이 빠지는 속도 → ③ 실측 수율로 수율 배율. 원두·그라인더가 다른 기록을 섞으면 평균으로 보정되니, 원두가 바뀌면 그 원두 기록만 "보정에 반영"을 켜 두세요. 끄면 언제든 기본 모델로 돌아가요.</p>
     </section>
     <div class="logbar">
       <div class="seg" id="seg-logf" role="group" aria-label="기록 보기">
@@ -826,7 +846,8 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     <p><strong>1단계: 레시피 → 추출 수율(PE)과 농도(TDS).</strong> 분쇄도·온도·시간·비율·교반·뜸으로 수율을 추정하고, 농도는 질량 보존식(농도 = 수율 × 원두량 ÷ 음료량, 원두 1g당 물 약 2g이 커피 찌꺼기에 남는다고 가정)으로 계산합니다. 총 추출 시간은 붓기 일정대로 물을 부은 뒤, 드리퍼에 고인 물이 분쇄도·원두량(커피층 두께)·드리퍼·필터·물 온도(점도)·교반·로스팅에 따라 빠지는 속도를 0.25초 단위로 계산한 결과값입니다. 그래서 붓기 간격을 줄이면 물이 쌓여 시간이 간격만큼 줄지 않고, 원두를 늘리면 물이 천천히 빠집니다. 실제 드립에서도 시간은 직접 정하는 값이 아니라 이 변수들의 결과라서, 시간을 보고 레시피를 진단하도록 만들었습니다.</p>
     <p><strong>2단계: 수율·농도 → 맛.</strong> UC Davis 커피센터 연구를 따랐습니다. Batali 외(2020)에서 쓴맛·떫은맛·점성(바디)은 농도가 높을수록 커졌고 수율과는 유의한 관계가 없었습니다. 그래서 이 모델에서 수율만 올려서는 쓴맛이 오르지 않습니다. 신맛(시트러스·베리 포함)은 농도가 높고 수율이 낮을수록 커지고, 볶은 향·재 같은 향은 농도와 수율이 모두 높을 때 커집니다. 단맛은 농도가 낮을수록 커지는 경향(Frost 외 2020, 분획 실험)을 따랐지만, 농도 1.1% 아래로 묽어지면 밍밍해져 오히려 떨어지도록 막았습니다(교육용 가정). 과일감은 시트러스·베리와 과일향의 결과가 엇갈려 농도 영향을 넣지 않았습니다. 클린함, 미분·교반의 영향, 잔류염소 감점 크기는 설명용 가정입니다. Batali 외(2020)는 워시드 원두 한 종류로 실험했고, Frost 외(2020)는 로스팅 세 단계를 비교했습니다. 같은 '과일 향'이라도 원두와 향미 종류에 따라 농도에 반응하는 방향이 달랐으므로, 교육 때는 어떤 원두·어떤 향미를 평가한 결과인지 함께 설명하는 것이 좋습니다.</p>
     <p><strong>온도에 대한 주의.</strong> 같은 연구에서 수율과 농도를 같게 맞추면 87·90·93°C 사이의 온도 차이는 맛에 거의 영향이 없었습니다. 그래서 이 모델에서 온도는 수율을 통해서만 맛을 바꿉니다.</p>
-    <p><strong>실측 보정.</strong> 저장한 기록 중 "보정에 반영"을 켠 것만으로 세 값을 맞춥니다. ① 핫 기록의 (붓는 물 + 추출 후 물 − 실측 음료 무게) ÷ 원두량으로 원두가 머금는 물(기본 2.0g/g), ② 실제 추출 시간이 있는 기록으로 물이 빠지는 속도 배율, ③ ①②를 적용한 예상 수율 대비 실측 수율(음료 무게 × TDS ÷ 원두량)의 기하평균으로 수율 배율. 기록이 적거나 원두·그라인더가 섞이면 평균값이 되므로, 원두별로 켜고 끄는 것을 권합니다. 맛 점수 계산식은 바꾸지 않고, 보정된 수율·농도를 거쳐 맛이 바뀝니다.</p>
+    <p><strong>총 추출 시간.</strong> 기본은 분쇄·필터·드리퍼·붓기 일정으로 물이 다 빠지는 시간을 0.25초 단위로 계산합니다. 레시피에서 총 시간을 직접 입력하면 그 값을 접촉 시간으로 써서 수율·맛을 계산하고(마지막 붓기 끝 + 10초보다 짧게는 못 함), 물 빠짐 계산값은 "모델 예측"으로 비교만 합니다. "분쇄도 맞추기"는 모델 예측이 입력 시간과 같아지는 분쇄도를 찾아 그라인더 눈금에 맞춥니다.</p>
+    <p><strong>실측 보정.</strong> 저장한 기록 중 "보정에 반영"을 켠 것만으로 값을 맞춥니다. ⓪ 실제 분쇄 입도를 넣은 기록이 있으면 그라인더별로 (실제 µm ÷ 설정 환산 µm)의 기하평균을 환산 배율로 먼저 정하고, 이후 계산은 기록마다 실제 입도로 합니다. ① 핫 기록의 (붓는 물 + 추출 후 물 − 실측 음료 무게) ÷ 원두량으로 원두가 머금는 물(기본 2.0g/g), ② 실제 추출 시간이 있는 기록으로 물이 빠지는 속도 배율, ③ ①②를 적용한 예상 수율 대비 실측 수율(음료 무게 × TDS ÷ 원두량)의 기하평균으로 수율 배율. 기록이 적거나 원두·그라인더가 섞이면 평균값이 되므로, 원두별로 켜고 끄는 것을 권합니다. 맛 점수 계산식은 바꾸지 않고, 보정된 수율·농도를 거쳐 맛이 바뀝니다.</p>
     <p><strong>단순화한 부분.</strong> 물이 빠지는 속도는 고인 물의 제곱근에 비례한다고 근사했습니다. 실제 드리퍼는 원뿔이라 수위와 여과 면적이 함께 변하지만, 붓기 간격·원두량에 따른 시간 변화 경향을 보여주는 데는 충분하다고 판단했습니다. 아이스 모드의 서버 온도는 드립 출구 온도를 물 온도보다 15°C 낮게(아이스 기본 94°C면 79°C), 얼음을 0°C로 가정해 계산합니다. 얼음이 다 녹는 기본값(100g)에서는 이 가정과 무관하게 서버 농도가 같지만, 얼음이 남는 양에서는 가정에 따라 농도가 달라집니다. 매장에서 추출 후 남은 얼음 무게를 재서 비교하면 가장 정확합니다.</p>
     <p><strong>가공 방식</strong>은 수율에 0~2%(상대) 정도만 반영하고, 맛의 출발점(워시드 기준, 커핑 문헌의 경향)과 발효 향이 농도에 따라 커지는 정도를 다르게 했습니다. 무산소 발효는 가공과 함께 고르는 별도 조건입니다. 차트의 파란 띠는 목표 수율 범위로, 기본값은 현장 경험칙이며 매장에서 직접 바꿀 수 있습니다.</p>
     <p><strong>도구 특성</strong>은 제조사·판매처 설명(유속, 두께, 밀도, 각도)을 상대값으로 옮겼고, 매장 원두와 그라인더로 실제 측정해 보정하는 것을 권합니다. 편차 범위(핸드드립 ±0.8%, 푸어스테디 ±0.3%)는 설명용 예시입니다.</p>
@@ -871,12 +892,13 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
 
   /* ---------- 상태 ---------- */
   var DEFAULT = {
-    mode: "ps", process: "washed", anaer: false, winLo: null, winHi: null, roast: 40, grinder: "ek43", grind: 697.87, temp: 93, dose: 16, iceG: 0, bypass: 40,
+    mode: "ps", process: "washed", anaer: false, winLo: null, winHi: null, roast: 40, grinder: "ek43", grind: 697.87, temp: 93, dose: 16, iceG: 0, bypass: 40, timeSet: null,
     dripper: "v60", filter: "hario",
     bloomW: 40, pourList: [{ w: 70, t: 30 }, { w: 70, t: 60 }, { w: 70, t: 90 }], agit: 1, pattern: "spiral",
     water: false, kh: 40, gh: 68, cl: 0
   };
   // 매장 핫 레시피: 93°C, 뜸 40g → 30초마다 70g × 3회 (총 250g), 원두 16g, 추출 후 물 40g → 농도 약 1.25%
+  // timeSet: 총 추출 시간을 직접 정했을 때(초). null이면 모델이 물 빠짐을 계산해 정함
   // pourList: 뜸 뒤 본 붓기 차수별 { w: 물 양(g), t: 시작 시각(초, 뜸 시작 0:00 기준) }. 배열은 바꾸지 않고 늘 새로 만든다.
   // 아이스 기본값: 원두 20g, 뜸 40g + 55g × 3 (뜨거운 물 205g), 서버 얼음 100g → 총 약 1:15
   // 뜨거운 물이 적어 수율이 떨어지므로 EK43 약 0.8다이얼 곱게(12.5), 온도 +1°C (원두가 많아 물이 천천히 빠지는 효과도 있음)
@@ -993,23 +1015,30 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
   }
   function rawExtract(s, cal) {
     cal = cal || activeCal();
+    var gf = gFactor(cal, s.grinder);
+    if (gf !== 1) s = Object.assign({}, s, { grind: s.grind * gf });
     var d = DRIPPERS[s.dripper], f = FILTERS[s.filter], r = s.roast / 100;
     var W = totalW(s);
     var ratio = W / s.dose, bloomX = s.bloomW / s.dose;
     var sch = pourSchedule(s), lastPour = sch[sch.length - 1][0];
-    var time = simTime(s, K0 * cal.flow, cal.ret);
+    // 총 추출 시간: 직접 입력했으면 그 값(단, 마지막 붓기가 끝나고 10초 전에는 끝날 수 없음), 아니면 물 빠짐 시뮬레이션
+    var simT = simTime(s, K0 * cal.flow, cal.ret);
+    var minEnd = Math.ceil(lastPour + sch[sch.length - 1][1] / POUR_RATE + 10);
+    var time = s.timeSet ? Math.max(s.timeSet, minEnd) : simT;
     var agit = s.mode === "hand" ? [0.97, 1, 1.035][s.agit] : { center: 1.02, spiral: 1, wide: 0.97 }[s.pattern];
     var bloomF = 1 - 0.03 * Math.max(0, (25 - s.pourList[0].t) / 25) - 0.015 * Math.max(0, 2 - bloomX);
     var temp = s.temp + d.heat;
     var raw = Math.pow(G0 / s.grind, 0.45) * (1 + 0.010 * (temp - 93)) * Math.pow(time / 165, 0.25) *
       (1 - 0.06 * Math.pow((r - 0.3) / 0.7, 2)) * PROCESSES[s.process].pe * (s.anaer ? ANAER.pe : 1) * Math.pow(ratio / 15.625, 0.15) * agit * (1 + 0.012 * (s.pourList.length - 3)) * bloomF;
-    return { raw: raw, time: time, W: W, lastPour: lastPour };
+    return { raw: raw, time: time, simTime: simT, minEnd: minEnd, timeClamped: !!s.timeSet && s.timeSet < minEnd, W: W, lastPour: lastPour };
   }
   /* 실측 보정: ret = 원두 1g이 머금는 물(g), flow = 물 빠지는 속도 배율, pe = 수율 배율.
      기본값(CAL0)은 보정 없음. 사용자가 "시뮬레이터에 반영"을 켜고 반영할 기록을 고르면 activeCal()이 맞춘 값을 돌려줌 */
   var CAL0 = Object.freeze({ ret: 2.0, flow: 1, pe: 1, n: 0 });
   var calState = { on: LS.get("calOn") === "1", fit: null };
   function activeCal() { return calState.on && calState.fit && calState.fit.n ? calState.fit : CAL0; }
+  // 실측 입도 보정: 그라인더별로 (실제 µm ÷ 설정 환산 µm) 배율. 기록이 없으면 1
+  function gFactor(cal, grinder) { return (cal && cal.grind && cal.grind[grinder]) || 1; }
   // 기본 레시피가 정확히 2:45에 끝나도록 흐름 계수 보정
   var K0 = (function () {
     var lo = 0.05, hi = 20;
@@ -1040,14 +1069,15 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     var tds = invalid ? NaN : pe * s.dose / bev;
     return { invalid: invalid, pe: pe, tds: tds, time: e.time, W: e.W, bev: bev, hotBev: hotBev, melted: melted, serverT: serverT,
       lastPour: e.lastPour, reff: (e.W + ice + (s.bypass || 0)) / s.dose,
-      reffLine: (e.W + melted + (s.bypass || 0)) / s.dose, spread: s.mode === "hand" ? 0.8 : 0.3 };
+      reffLine: (e.W + melted + (s.bypass || 0)) / s.dose, spread: s.mode === "hand" ? 0.8 : 0.3, grind: s.grind * gFactor(cal, s.grinder),
+      simTime: e.simTime, timeSet: !!s.timeSet, minEnd: e.minEnd, timeClamped: e.timeClamped };
   }
 
   /* ---------- 2단계: 수율·농도 → 맛 ---------- */
   function taste(s, ex) {
     var x = (ex.pe - 20) / 4, y = (ex.tds - 1.25) / 0.2, r = s.roast / 100;
     var d = DRIPPERS[s.dripper], f = FILTERS[s.filter];
-    var fines = Math.max(0, (550 - s.grind) / 120);
+    var fines = Math.max(0, (550 - (ex.grind || s.grind)) / 120);
     var agitX = s.mode === "hand" ? s.agit - 1 : (s.pattern === "center" ? 0.5 : 0);
     // y: 농도(1.25% 기준), x: 수율(20% 기준). 농도 1.10% 아래(묽은 구간)는 별도 처리
     var yS = Math.max(y, -0.75), thin = Math.min(0, y + 0.75);
@@ -1143,7 +1173,10 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     slider("sl-grind", { key: "grind", label: state.grinder === "um" ? "분쇄도 (µm)" : "분쇄도 (" + G.name + " " + G.unit + ")", min: G.min, max: G.max, step: G.step, band: G.band, ends: ["가늘게", "굵게"],
       get: function (um) { return G.fromUm(um); },
       set: function (v) { return G.toUm(v); },
-      fmt: function (v) { var um = Math.round(G.toUm(v)); return (state.grinder === "um" ? "" : G.show(v) + " " + G.unit + " · ") + grindName(um) + "<small>" + (state.grinder === "um" ? "" : "약 ") + um + " µm</small>"; },
+      fmt: function (v) {
+        var gf = gFactor(activeCal(), state.grinder), um = Math.round(G.toUm(v) * gf);
+        return (state.grinder === "um" ? "" : G.show(v) + " " + G.unit + " · ") + grindName(um) + "<small>" + (state.grinder === "um" && gf === 1 ? "" : "약 ") + um + " µm" + (gf !== 1 ? "(실측 보정)" : "") + "</small>";
+      },
       hint: state.grinder === "um"
         ? "200~1300 µm 사이에서 고를 수 있어요. 슬라이더·−/+는 5 µm씩, 아래 칸에 숫자를 넣으면 1 µm 단위로 맞춰요. 핸드드립은 보통 550~850 µm 안팎이고, 양 끝은 교육용으로 극단을 보여주는 범위예요."
         : "다이얼·클릭과 µm 환산은 공개 자료 기준 근사값입니다. 그라인더를 바꿨을 때 나오는 값은 '같은 분쇄'가 아니라 '환산상 시작점'이에요. 영점·날 상태·입도 분포가 달라 매장에서 다시 맞춰야 합니다." });
@@ -1315,6 +1348,80 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
   document.getElementById("btn-even").addEventListener("click", function () {
     var L = state.pourList; setList(evenList(L.length, mainW(state), L[0].t, Math.round(avgGap(state) / 5) * 5 || 30)); flash("ptable");
   });
+  /* ---------- 총 추출 시간: 모델 예측 또는 직접 입력 ---------- */
+  var TTIN = document.getElementById("tt-in"), TTMSG = { key: "", text: "" };
+  function ttKey() { return state.grinder + "|" + state.grind + "|" + state.timeSet; }
+  function setTimeSet(v) {
+    if (v == null) { state.timeSet = null; render(); return; }
+    // 마지막 붓기가 끝나고 10초보다 빨리 끝날 수는 없으므로 그 시각으로 맞춰 저장
+    var minEnd = extract(Object.assign({}, state, { timeSet: null })).minEnd;
+    v = Math.round(clamp(v, 30, 900));
+    state.timeSet = Math.max(v, minEnd);
+    TTMSG = v < minEnd ? { key: ttKey(), text: "마지막 붓기가 " + mmss(minEnd - 10) + "에 끝나서 " + mmss(minEnd) + "로 맞췄어요." } : TTMSG;
+    render();
+  }
+  function syncTT(ex) {
+    var set = state.timeSet != null;
+    document.querySelectorAll("#seg-tt button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.v === "set") === set)); });
+    if (!(TTIN === document.activeElement && TTIN.dataset.dirty)) TTIN.value = mmss(ex.time);
+    TTIN.classList.toggle("auto", !set);
+    document.getElementById("tt-fit-row").hidden = !set;
+    var t;
+    if (!set) {
+      t = "분쇄·필터·붓기로 물이 다 빠지는 시간을 계산한 값이에요. 매장 레시피의 총 시간을 정해 두었다면 '직접 입력'으로 넣으세요(숫자만: 245 → 2:45). 칸에 바로 입력해도 직접 입력으로 바뀌어요.";
+    } else {
+      var d = ex.simTime - ex.time;
+      t = (ex.timeClamped ? "마지막 붓기가 " + mmss(ex.minEnd - 10) + "에 끝나서 " + mmss(ex.minEnd) + "보다 빨리 끝날 수 없어요. 그래서 " + mmss(ex.minEnd) + "로 계산해요. " : "") +
+        "수율·맛은 입력한 시간(" + mmss(ex.time) + ")을 접촉 시간으로 계산해요. " +
+        (Math.abs(d) < 10 ? "모델 예측(" + mmss(ex.simTime) + ")과도 거의 같아요."
+          : "모델 예측은 " + mmss(ex.simTime) + "로 " + Math.abs(Math.round(d)) + "초 " + (d > 0 ? "길어요" : "짧아요") +
+            ". 이 시간에 실제로 끝나려면 분쇄를 조금 " + (d > 0 ? "굵게" : "곱게") + " 해야 해요. 아래 버튼으로 맞출 수 있어요.");
+    }
+    if (TTMSG.key === ttKey() && TTMSG.text) t = TTMSG.text + " " + t;
+    document.getElementById("tt-note").textContent = t;
+  }
+  // 입력한 총 시간에 물 빠짐 시뮬레이션이 맞도록 분쇄도를 찾음(굵을수록 빨리 빠짐). 그라인더 눈금 단위로 맞춤
+  function fitGrindToTime(T) {
+    var G = GRINDERS[state.grinder], cal = activeCal(), gf = gFactor(cal, state.grinder);
+    function tAt(g) { return simTime(Object.assign({}, state, { grind: g * gf }), K0 * cal.flow, cal.ret); }
+    var lo = G.toUm(G.min), hi = G.toUm(G.max), g, edge = "";
+    if (tAt(lo) <= T) { g = lo; edge = "가장 고운 설정으로도 " + mmss(tAt(lo)) + "에 끝나요. "; }
+    else if (tAt(hi) >= T) { g = hi; edge = "가장 굵은 설정으로도 " + mmss(tAt(hi)) + "까지 걸려요. "; }
+    else {
+      var a = Math.log(lo), b = Math.log(hi);
+      for (var i = 0; i < 30; i++) { var m = (a + b) / 2; if (tAt(Math.exp(m)) > T) a = m; else b = m; }
+      g = Math.exp((a + b) / 2);
+    }
+    var before = G.show(G.fromUm(state.grind));
+    state.grind = G.toUm(clamp(G.fromUm(g), G.min, G.max));
+    var after = G.show(G.fromUm(state.grind));
+    TTMSG = { key: ttKey(), text: edge + "분쇄도를 " + (state.grinder === "um" ? before + " → " + after + " µm" : G.name + " " + before + " → " + after + " " + G.unit) +
+      "로 바꿨어요(모델 예측 " + mmss(tAt(state.grind)) + ")." };
+    flash("sl-grind"); render();
+  }
+  document.querySelectorAll("#seg-tt button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (b.dataset.v === "auto") setTimeSet(null);
+      else if (state.timeSet == null) setTimeSet(Math.round(extract(state).time / 5) * 5);
+    });
+  });
+  TTIN.addEventListener("input", function () { TTIN.dataset.dirty = "1"; });
+  TTIN.addEventListener("change", function () {
+    delete TTIN.dataset.dirty;
+    var t = parseTime(TTIN.value);
+    if (isFinite(t)) setTimeSet(t); else render();
+  });
+  TTIN.addEventListener("keydown", function (e) {
+    var d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); delete TTIN.dataset.dirty;
+    setTimeSet(snap(state.timeSet != null ? state.timeSet : extract(state).time, d));
+  });
+  [["tt-dec", -1], ["tt-inc", 1]].forEach(function (x) {
+    document.getElementById(x[0]).addEventListener("click", function () {
+      setTimeSet(snap(state.timeSet != null ? state.timeSet : extract(state).time, x[1]));
+    });
+  });
+  document.getElementById("tt-fit").addEventListener("click", function () { if (state.timeSet != null) fitGrindToTime(extract(state).time); });
   slider("sl-kh", { key: "kh", label: "알칼리도 (KH)", min: 0, max: 250, step: 5, band: [40, 75],
     fmt: function (v) { return v + "<small>mg/L as CaCO₃</small>"; } });
   slider("sl-gh", { key: "gh", label: "총경도 (GH)", min: 0, max: 250, step: 5, band: [50, 85],
@@ -1435,7 +1542,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
   var measLine = el("line", { stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "4 3", opacity: 0.7 }, bcc);
   var measPt = el("path", { fill: "var(--ink)", stroke: "var(--surface)", "stroke-width": 1.5 }, bcc);
   measPt.style.display = "none"; measLine.style.display = "none";
-  ["m-tds", "m-bev", "m-time"].forEach(function (id) { document.getElementById(id).addEventListener("input", function () { document.getElementById("m-saved").hidden = true; render(); }); });
+  ["m-tds", "m-bev", "m-time", "m-um"].forEach(function (id) { document.getElementById(id).addEventListener("input", function () { document.getElementById("m-saved").hidden = true; render(); }); });
   var curLabel = el("text", { "font-size": 12, "font-weight": 600, fill: "var(--ink)", class: "zl" }, bcc);
 
   function drawRatioLines(sel) {
@@ -1739,12 +1846,14 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     var PL = state.pourList, sameW = PL.every(function (p) { return Math.abs(p.w - PL[0].w) < 0.05; }),
       sameG = PL.every(function (p, i) { return Math.abs(p.t - (i ? PL[i - 1].t : 0) - PL[0].t) < 0.5; });
     document.getElementById("sum-pour").textContent = "뜸 " + state.bloomW + "g + " +
-      (sameW ? fmtG(PL[0].w) + "g × " + PL.length : PL.length + "차") + (sameW && sameG ? " · " + PL[0].t + "초 간격" : " · 총 " + Math.round(totalW(state)) + "g");
+      (sameW ? fmtG(PL[0].w) + "g × " + PL.length : PL.length + "차") + (sameW && sameG ? " · " + PL[0].t + "초 간격" : " · 총 " + Math.round(totalW(state)) + "g") +
+      (state.timeSet != null ? " · 총 " + mmss(state.timeSet) : "");
     syncPT();
     var umIn = document.getElementById("um-in");
     if (umIn && document.activeElement !== umIn) umIn.value = Math.round(state.grind);
     document.getElementById("sum-water").textContent = state.water ? "KH " + state.kh + " · GH " + state.gh + (state.cl ? " · 염소 " + state.cl : "") : "끔";
     var ex = extract(state), bx0 = extract(baseline);
+    syncTT(ex);
     if (ex.invalid) {
       var msg = "이 조건에서는 음료량을 추정할 수 없습니다. 원두가 머금는 물(약 " + Math.round(activeCal().ret * state.dose) + "g)보다 붓는 물(" + Math.round(ex.W) + "g)이 너무 적어요. 뜸·본 붓기 물을 늘리거나 원두를 줄이세요.";
       document.getElementById("summary").textContent = msg;
@@ -1765,7 +1874,8 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     var sch = pourSchedule(state), lateRows = [], lastS = sch[sch.length - 1];
     for (var i = 1; i < sch.length; i++) if (sch[i][2] > 0.5) lateRows.push(i + "차 " + mmss(sch[i][0]) + "(입력 " + mmss(state.pourList[i - 1].t) + ")");
     var plan = (serve === "ice" ? "서버 얼음 " + state.iceG + "g · " : "") + "총 물 " + Math.round(ex.W) + "g (뜸 " + state.bloomW + " + 본 붓기 " + Math.round(mainW(state)) + ")" +
-      (state.bypass ? " · 추출 후 물 " + state.bypass + "g" : "") + " · 붓기 끝 " + mmss(lastS[0] + lastS[1] / POUR_RATE) + " · 종료 예상 " + mmss(ex.time);
+      (state.bypass ? " · 추출 후 물 " + state.bypass + "g" : "") + " · 붓기 끝 " + mmss(lastS[0] + lastS[1] / POUR_RATE) +
+      (ex.timeSet ? " · 종료 " + mmss(ex.time) + "(입력) · 모델 예측 " + mmss(ex.simTime) : " · 종료 예상 " + mmss(ex.time));
     if (lateRows.length) plan += " · ⚠ 앞 차수를 붓는 중이라 늦게 시작: " + lateRows.join(", ") + ". 한 번 붓는 데 (양 ÷ 초당 " + POUR_RATE + "g)초가 걸려요.";
     document.getElementById("pourplan").textContent = plan;
 
@@ -1800,7 +1910,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     document.getElementById("stats").innerHTML =
       '<div class="stat ' + sPE[0] + '"><div class="k">추출 수율 (PE)</div><div class="v">' + ex.pe.toFixed(1) + '<small>%</small></div><div class="st">' + sPE[1] + '</div><div class="tg">목표 ' + WIN[0] + '~' + WIN[1] + '%</div>' + delta(ex.pe, bx0.pe, 1, "%p") + '</div>' +
       '<div class="stat ' + sTD[0] + '"><div class="k">' + (serve === "ice" ? "서버 농도 (TDS)" : "농도 (TDS)") + '</div><div class="v">' + ex.tds.toFixed(2) + '<small>%</small></div><div class="st">' + sTD[1] + '</div><div class="tg">목표 ' + TW[0] + '~' + TW[1] + '%</div>' + delta(ex.tds, bx0.tds, 2, "%p") + '</div>' +
-      '<div class="stat ' + sTM[0] + '"><div class="k">총 추출 시간</div><div class="v">' + mmss(ex.time) + '</div><div class="st">' + sTM[1] + '</div><div class="tg">목표 2:45</div>' + tdelta(ex.time, bx0.time) + '</div>' +
+      '<div class="stat ' + sTM[0] + '"><div class="k">총 추출 시간</div><div class="v">' + mmss(ex.time) + '</div><div class="st">' + sTM[1] + '</div><div class="tg">' + (ex.timeSet ? "직접 입력 · 예측 " + mmss(ex.simTime) : "목표 2:45") + '</div>' + tdelta(ex.time, bx0.time) + '</div>' +
       '<div class="stat"><div class="k">' + (serve === "ice" ? "아이스 총 비율" : "총 비율") + '</div><div class="v">1:' + ex.reff.toFixed(1) + '</div><div class="tg">원두 ' + state.dose + 'g · 물 ' + Math.round(ex.W) + 'g' +
         (serve === "ice" ? ' · 얼음 ' + state.iceG + 'g' : '') + (state.bypass ? ' · 추가 물 ' + state.bypass + 'g' : '') + '</div></div>';
 
@@ -1944,6 +2054,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
           : b.map(function (p) { return { w: p.w, t: p.t }; });
       } else if (ENUM[k]) o[k] = ENUM[k].indexOf(v) >= 0 ? v : b;
       else if (typeof b === "boolean") o[k] = typeof v === "boolean" ? v : b;
+      else if (k === "timeSet") o[k] = n != null && n >= 30 && n <= 900 ? Math.round(n) : null;
       else if (k === "winLo" || k === "winHi") o[k] = n != null ? clamp(n, 14, 26) : null;
       else if (typeof b === "number") o[k] = n != null ? (RANGE[k] ? clamp(n, RANGE[k][0], RANGE[k][1]) : n) : b;
       else o[k] = b;
@@ -1955,15 +2066,15 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
   function sanitizeRec(o) {
     if (!o || typeof o !== "object") return null;
     var m = o.meas || {}, p = o.pred || {}, sv = o.serve === "ice" ? "ice" : "hot";
-    var tds = num(m.tds), bev = num(m.bev), tm = num(m.time);
+    var tds = num(m.tds), bev = num(m.bev), tm = num(m.time), um = num(m.um);
     if (!(tds > 0.2 && tds < 5 && bev > 5 && bev < 2000)) return null;
     var recipe = sanitizeRecipe(o.recipe, sv === "ice" ? DEFAULT_ICE : DEFAULT);
     if (!recipe) return null;
     return {
       v: 1, id: typeof o.id === "string" && /^[A-Za-z0-9_.~:@+-]{1,100}$/.test(o.id) ? o.id : newId(),
       ts: num(o.ts) || Date.now(), serve: sv, memo: typeof o.memo === "string" ? o.memo.slice(0, 120) : "", recipe: recipe,
-      pred: { pe: num(p.pe), tds: num(p.tds), bev: num(p.bev), time: num(p.time), cal: !!p.cal },
-      meas: { tds: tds, bev: bev, time: tm > 0 ? tm : null }, cal: !!o.cal, show: o.show !== false
+      pred: { pe: num(p.pe), tds: num(p.tds), bev: num(p.bev), time: num(p.time), um: num(p.um), cal: !!p.cal },
+      meas: { tds: tds, bev: bev, time: tm > 0 ? tm : null, um: um >= 50 && um <= 3000 ? um : null }, cal: !!o.cal, show: o.show !== false
     };
   }
   function snapshotRecipe(s) {
@@ -1980,8 +2091,21 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
      기록이 적을수록 흔들리므로 범위를 제한함 */
   function computeCal(list) {
     var use = list.filter(function (r) { return r.cal; }).slice(-40);
-    var c = { ret: 2.0, flow: 1, pe: 1, n: use.length, nRet: 0, nTime: 0 };
+    var c = { ret: 2.0, flow: 1, pe: 1, n: use.length, nRet: 0, nTime: 0, grind: {}, gCount: {} };
     if (!use.length) return c;
+    // ⓪ 그라인더별 입도 배율: 실제 µm ÷ 설정 환산 µm 의 기하평균
+    var gl = {};
+    use.forEach(function (r) {
+      if (!(r.meas.um > 0)) return;
+      var k = r.recipe.grinder; gl[k] = (gl[k] || 0) + Math.log(r.meas.um / r.recipe.grind); c.gCount[k] = (c.gCount[k] || 0) + 1;
+    });
+    Object.keys(gl).forEach(function (k) { c.grind[k] = clamp(Math.exp(gl[k] / c.gCount[k]), 0.6, 1.6); });
+    // 이후 계산은 기록마다 실제 입도(없으면 보정 배율을 적용한 입도)로
+    // 수율 비교에는 실제 추출 시간(없으면 입력한 총 시간)을 접촉 시간으로 씀
+    function fixed(r) {
+      return Object.assign({}, r.recipe, { grind: r.meas.um > 0 ? r.meas.um : r.recipe.grind * (c.grind[r.recipe.grinder] || 1),
+        timeSet: r.meas.time > 0 ? Math.round(r.meas.time) : r.recipe.timeSet });
+    }
     var hot = use.filter(function (r) { return !(r.recipe.iceG > 0); });
     if (hot.length) {
       var sr = 0;
@@ -1993,13 +2117,13 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
       var lo = Math.log(0.25), hi = Math.log(4);
       for (var it = 0; it < 22; it++) {
         var mid = (lo + hi) / 2, f = Math.exp(mid), g = 0;
-        timed.forEach(function (r) { g += Math.log(simTime(r.recipe, K0 * f, c.ret) / r.meas.time); });
+        timed.forEach(function (r) { g += Math.log(simTime(fixed(r), K0 * f, c.ret) / r.meas.time); });
         if (g > 0) lo = mid; else hi = mid;   // 예상이 길면 더 빠르게(배율↑)
       }
       c.flow = Math.exp((lo + hi) / 2); c.nTime = timed.length;
     }
     var lr = 0, probe = { ret: c.ret, flow: c.flow, pe: 1 };
-    use.forEach(function (r) { lr += Math.log(recPE(r) / extract(r.recipe, probe).pe); });
+    use.forEach(function (r) { lr += Math.log(recPE(r) / extract(fixed(r), probe).pe); });
     c.pe = clamp(Math.exp(lr / use.length), 0.7, 1.3);
     return Object.freeze(c);
   }
@@ -2074,15 +2198,16 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
   /* ---------- 실측 입력 → 예상과 비교 ---------- */
   function readMeas() {
     var tds = parseFloat(document.getElementById("m-tds").value), bev = parseFloat(document.getElementById("m-bev").value);
-    var tm = parseTime(document.getElementById("m-time").value);
+    var tm = parseTime(document.getElementById("m-time").value), um = parseFloat(document.getElementById("m-um").value);
     return { tds: isFinite(tds) && tds > 0.2 && tds < 5 ? tds : null, bev: isFinite(bev) && bev > 5 && bev < 2000 ? bev : null,
-      time: isFinite(tm) && tm >= 20 && tm <= 1200 ? tm : null };
+      time: isFinite(tm) && tm >= 20 && tm <= 1200 ? tm : null, um: isFinite(um) && um >= 100 && um <= 2000 ? Math.round(um) : null };
   }
   var KIND = {
     pe: { f: function (v) { return v.toFixed(1) + "%"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%p"; }, big: 1 },
     tds: { f: function (v) { return v.toFixed(2) + "%"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%p"; }, big: 0.08 },
     g: { f: function (v) { return Math.round(v) + "g"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)) + "g"; }, big: 10 },
-    t: { f: function (v) { return mmss(v); }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)) + "초"; }, big: 15 }
+    t: { f: function (v) { return mmss(v); }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)) + "초"; }, big: 15 },
+    um: { f: function (v) { return Math.round(v) + "µm"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)) + "µm"; }, big: 40 }
   };
   // rows: [이름, 예상, 실측, 종류] — 숫자만 들어가므로 HTML로 조립해도 안전
   function cmpHTML(rows) {
@@ -2100,17 +2225,19 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     var M = readMeas();
     document.getElementById("m-bev").placeholder = Math.round(ex.bev);
     document.getElementById("m-time").placeholder = mmss(ex.time);
+    document.getElementById("m-um").placeholder = Math.round(ex.grind);
     document.getElementById("m-hint").textContent = serve === "ice"
       ? "음료 무게는 서버에 담긴 액체 전체(커피 + 녹은 얼음)예요. 남은 얼음은 빼고 재고, TDS도 같은 액체에서 재세요. 칸이 비어 있으면 회색 글자가 예상값이에요."
       : "음료 무게는 최종 커피 전체예요" + (state.bypass ? "(추출 후 더한 물 " + state.bypass + "g 포함)" : "") + ". TDS도 그 상태에서 재세요. 칸이 비어 있으면 회색 글자가 예상값이에요.";
+    document.getElementById("m-hint").textContent += " 실제 분쇄 입도는 입도 분석기·체로 잰 평균(D50) 값을 넣으세요(선택).";
     var mPE = M.tds ? (M.bev || ex.bev) * M.tds / state.dose : null;
     document.getElementById("m-cmp").innerHTML = cmpHTML([["수율", ex.pe, mPE, "pe"], [serve === "ice" ? "서버 농도" : "농도", ex.tds, M.tds, "tds"],
-      ["음료 무게", ex.bev, M.bev, "g"], ["추출 시간", ex.time, M.time, "t"]]);
+      ["음료 무게", ex.bev, M.bev, "g"], ["추출 시간", ex.time, M.time, "t"], ["분쇄 입도", ex.grind, M.um, "um"]]);
     document.getElementById("m-save").disabled = !(M.tds && M.bev);
     var out = document.getElementById("m-out");
     if (!M.tds) {
       measPt.style.display = "none"; measLine.style.display = "none";
-      out.textContent = "추출이 끝나면 음료 무게와 굴절계로 잰 TDS를 넣으세요. 실제 수율(음료 무게 × TDS ÷ 원두량)을 계산해 위 차트에 ◆로 표시하고, 실제 추출 시간까지 넣으면 물 빠지는 속도도 비교해요. 저장하면 기록 화면에서 모아 보고 보정에 쓸 수 있어요.";
+      out.textContent = (M.um ? umNote(M.um, ex) + " " : "") + "추출이 끝나면 음료 무게와 굴절계로 잰 TDS를 넣으세요. 실제 수율(음료 무게 × TDS ÷ 원두량)을 계산해 위 차트에 ◆로 표시하고, 실제 추출 시간까지 넣으면 물 빠지는 속도도 비교해요. 저장하면 기록 화면에서 모아 보고 보정에 쓸 수 있어요.";
       return;
     }
     var mx = bx(clamp(mPE, PE_MIN, PE_MAX)), my = by(clamp(M.tds, TDS_MIN, TDS_MAX));
@@ -2126,8 +2253,19 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
       var db = M.bev - ex.bev;
       if (Math.abs(db) >= 8) t.push("음료가 예상보다 " + Math.abs(Math.round(db)) + "g " + (db > 0 ? "많아요" : "적어요") + "(원두가 머금는 물이 다르거나 붓는 양이 달랐을 수 있어요).");
     } else t.push("음료 무게가 비어 있어 예상값 " + Math.round(ex.bev) + "g으로 계산했어요. 저장하려면 무게를 넣어 주세요.");
-    if (Math.abs(dPE) >= 0.7) t.push("같은 원두·그라인더에서 차이가 반복되면 기록을 저장하고 보정에 반영해 보세요.");
+    var un = M.um ? umNote(M.um, ex) : "";
+    if (un) t.push(un);
+    if (Math.abs(dPE) >= 0.7 && un.indexOf("보정에 반영") < 0) t.push("같은 원두·그라인더에서 차이가 반복되면 기록을 저장하고 보정에 반영해 보세요.");
     out.textContent = t.join(" ");
+  }
+  // 실제 입도와 설정 환산값 비교 + 실제 입도로 다시 계산한 예상
+  function umNote(um, ex) {
+    var d = um - ex.grind, G = GRINDERS[state.grinder];
+    if (Math.abs(d) < 25) return "실제 입도가 설정값(약 " + Math.round(ex.grind) + " µm)과 거의 같아요.";
+    var alt = extract(Object.assign({}, state, { grind: um / gFactor(activeCal(), state.grinder) }));
+    return "실제 입도가 설정값(약 " + Math.round(ex.grind) + " µm)보다 " + Math.abs(Math.round(d)) + " µm " + (d > 0 ? "굵어요" : "고와요") +
+      ". 실제 입도로 다시 계산하면 수율 " + alt.pe.toFixed(1) + "% · 농도 " + (alt.invalid ? "—" : alt.tds.toFixed(2) + "%") + " · " + mmss(alt.time) + "예요." +
+      (state.grinder === "um" ? "" : " 같은 차이가 반복되면 " + G.name + " 영점·날 상태를 확인하거나, 기록을 보정에 반영해 환산을 맞추세요.");
   }
   function renderRecMarks() {
     if (!REC) return;
@@ -2141,14 +2279,14 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
       el("text", { x: x + 8, y: y - 5, "font-size": 10.5, fill: "var(--muted)", "class": "zl" }, g, "#" + (i + 1));
     });
   }
-  function clearMeas() { ["m-tds", "m-bev", "m-time", "m-memo"].forEach(function (id) { document.getElementById(id).value = ""; }); }
+  function clearMeas() { ["m-tds", "m-bev", "m-time", "m-um", "m-memo"].forEach(function (id) { document.getElementById(id).value = ""; }); }
   document.getElementById("m-clear").addEventListener("click", function () { clearMeas(); document.getElementById("m-saved").hidden = true; render(); });
   document.getElementById("m-save").addEventListener("click", function () {
     var M = readMeas(), btn = this, saved = document.getElementById("m-saved");
     if (!(M.tds && M.bev)) return;
     var ex = extract(state);
     var rec = sanitizeRec({ id: newId(), ts: Date.now(), serve: serve, memo: document.getElementById("m-memo").value.trim(), recipe: snapshotRecipe(state),
-      pred: { pe: Math.round(ex.pe * 100) / 100, tds: Math.round(ex.tds * 1000) / 1000, bev: Math.round(ex.bev), time: Math.round(ex.time), cal: activeCal() !== CAL0 },
+      pred: { pe: Math.round(ex.pe * 100) / 100, tds: Math.round(ex.tds * 1000) / 1000, bev: Math.round(ex.bev), time: Math.round(ex.time), um: Math.round(ex.grind), cal: activeCal() !== CAL0 },
       meas: M, cal: document.getElementById("m-cal").checked, show: true });
     btn.disabled = true;
     STORE.add(rec).then(function () {
@@ -2171,7 +2309,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     var grind = rc.grinder === "um" ? Math.round(rc.grind) + "µm" : G.name + " " + G.show(G.fromUm(rc.grind));
     var pours = rc.pourList.map(function (p) { return fmtG(p.w) + "g@" + mmss(p.t); }).join(" · ");
     return grind + " · " + rc.temp + "°C · 원두 " + rc.dose + "g · " + DRIPPERS[rc.dripper].name + " · " + FILTERS[rc.filter].name +
-      " · 뜸 " + rc.bloomW + "g → " + pours + " (총 " + Math.round(totalW(rc)) + "g)" + (rc.bypass ? " · 추출 후 물 " + rc.bypass + "g" : "") +
+      " · 뜸 " + rc.bloomW + "g → " + pours + " (총 " + Math.round(totalW(rc)) + "g)" + (rc.timeSet ? " · 총 시간 " + mmss(rc.timeSet) + "(입력)" : "") + (rc.bypass ? " · 추출 후 물 " + rc.bypass + "g" : "") +
       (sv === "ice" ? " · 얼음 " + rc.iceG + "g" : "") + " · " + procName(rc) + " · " + roastName(rc.roast);
   }
   function calItem(k, v, sub) { return '<div class="calitem"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + sub + '</span></div>'; }
@@ -2188,6 +2326,11 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
       calItem("수율 배율", "×" + f.pe.toFixed(3), "기본 레시피 " + e0.pe.toFixed(1) + "% → " + e1.pe.toFixed(1) + "%") +
       calItem("추출 시간", f.nTime ? (dT >= 0 ? "+" : "−") + Math.abs(dT).toFixed(0) + "%" : "변화 없음",
         f.nTime ? "기본 레시피 " + mmss(e0.time) + " → " + mmss(e1.time) + " · 시간 기록 " + f.nTime + "개" : "실제 추출 시간을 넣은 기록이 없어요") +
+      Object.keys(f.grind || {}).map(function (k) {
+        var G = GRINDERS[k], gp = (f.grind[k] - 1) * 100, b0 = k === "um" ? 700 : G.toUm(G.fromUm(DEFAULT.grind));
+        return calItem("분쇄 입도 · " + G.name, (gp >= 0 ? "+" : "−") + Math.abs(gp).toFixed(0) + "%",
+          (k === "um" ? "µm 설정 " : G.name + " " + G.show(G.fromUm(b0)) + " " + G.unit + " · ") + "약 " + Math.round(b0) + " → " + Math.round(b0 * f.grind[k]) + " µm · 입도 기록 " + f.gCount[k] + "개");
+      }).join("") +
       calItem("원두가 머금는 물", f.ret.toFixed(2) + "g/g", f.nRet ? "기본 2.00 · 음료 " + Math.round(e0.bev) + " → " + Math.round(e1.bev) + "g · 핫 기록 " + f.nRet + "개" : "핫 기록이 없어 기본값 유지") +
       '</div><p class="ctrl-hint" style="margin:0">반영한 기록 ' + f.n + '개 기준 · ' + (serve === "ice" ? "아이스" : "핫") + ' 기본 레시피로 보여준 예시예요.' +
       (calState.on ? "" : " 지금은 꺼져 있어 시뮬레이터는 기본 모델로 계산해요.") + '</p>';
@@ -2207,7 +2350,8 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     var rl = document.createElement("div"); rl.className = "recipe"; rl.textContent = recipeLine(r.recipe, r.serve); art.appendChild(rl);
     var tb = document.createElement("table"); tb.className = "cmp";
     tb.innerHTML = cmpHTML([["수율", r.pred.pe, recPE(r), "pe"], [r.serve === "ice" ? "서버 농도" : "농도", r.pred.tds, r.meas.tds, "tds"],
-      ["음료 무게", r.pred.bev, r.meas.bev, "g"], ["추출 시간", r.pred.time, r.meas.time, "t"]]);
+      ["음료 무게", r.pred.bev, r.meas.bev, "g"], ["추출 시간", r.pred.time, r.meas.time, "t"]]
+      .concat(r.meas.um ? [["분쇄 입도", r.pred.um != null ? r.pred.um : r.recipe.grind, r.meas.um, "um"]] : []));
     art.appendChild(tb);
     var ft = document.createElement("footer");
     [["show", "차트에 표시"], ["cal", "보정에 반영"]].forEach(function (c) {
@@ -2254,6 +2398,7 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     buildGrind(); buildRatio();
     document.getElementById("m-tds").value = r.meas.tds; document.getElementById("m-bev").value = Math.round(r.meas.bev * 10) / 10;
     document.getElementById("m-time").value = r.meas.time ? mmss(r.meas.time) : ""; document.getElementById("m-memo").value = r.memo;
+    document.getElementById("m-um").value = r.meas.um || "";
     document.getElementById("m-saved").hidden = true;
     render(); setChartTab("bcc"); showView(MQ.matches ? "results" : "sim", true); flash("summary");
   }
@@ -2310,8 +2455,8 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
     return '"' + v.replace(/"/g, '""') + '"';
   }
   document.getElementById("log-csv").addEventListener("click", function () {
-    var H = ["날짜", "메뉴", "추출 방식", "원두·메모", "가공", "로스팅", "드리퍼", "필터", "그라인더", "분쇄", "물 온도(°C)", "원두(g)", "뜸(g)",
-      "붓기(차수별 g@시작)", "총 물(g)", "추출 후 물(g)", "얼음(g)", "예상 수율(%)", "실측 수율(%)", "예상 농도(%)", "실측 농도(%)",
+    var H = ["날짜", "메뉴", "추출 방식", "원두·메모", "가공", "로스팅", "드리퍼", "필터", "그라인더", "분쇄", "설정 환산 입도(µm)", "실측 입도(µm)", "물 온도(°C)", "원두(g)", "뜸(g)",
+      "붓기(차수별 g@시작)", "총 추출 시간(입력)", "총 물(g)", "추출 후 물(g)", "얼음(g)", "예상 수율(%)", "실측 수율(%)", "예상 농도(%)", "실측 농도(%)",
       "예상 음료(g)", "실측 음료(g)", "예상 시간", "실측 시간", "보정에 반영"];
     var rows = [H.map(csvCell).join(",")];
     REC.list.forEach(function (r) {
@@ -2319,7 +2464,8 @@ body[data-view="log"] #view-log { display: grid; gap: 16px; }
       rows.push([ymd(d) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
         r.serve === "ice" ? "아이스" : "핫", rc.mode === "hand" ? "핸드드립" : "푸어스테디", r.memo, procName(rc), roastName(rc.roast),
         DRIPPERS[rc.dripper].name, FILTERS[rc.filter].name, G.name, rc.grinder === "um" ? Math.round(rc.grind) : G.show(G.fromUm(rc.grind)),
-        rc.temp, rc.dose, rc.bloomW, rc.pourList.map(function (p) { return fmtG(p.w) + "@" + mmss(p.t); }).join(" / "), Math.round(totalW(rc)),
+        Math.round(rc.grind), r.meas.um || "",
+        rc.temp, rc.dose, rc.bloomW, rc.pourList.map(function (p) { return fmtG(p.w) + "@" + mmss(p.t); }).join(" / "), rc.timeSet ? mmss(rc.timeSet) : "", Math.round(totalW(rc)),
         rc.bypass || 0, r.serve === "ice" ? rc.iceG : 0, r.pred.pe != null ? r.pred.pe.toFixed(2) : "", recPE(r).toFixed(2),
         r.pred.tds != null ? r.pred.tds.toFixed(3) : "", r.meas.tds, r.pred.bev != null ? Math.round(r.pred.bev) : "", r.meas.bev,
         r.pred.time ? mmss(r.pred.time) : "", r.meas.time ? mmss(r.meas.time) : "", r.cal ? "예" : "아니오"].map(csvCell).join(","));

@@ -1,5 +1,5 @@
 /* 브루잉 추출 시뮬레이터 서비스워커: 한 번 열면 인터넷 없이도 실행됩니다. */
-const VERSION = "brew-sim-fd32293e91";
+const VERSION = "brew-sim-926167a9ed";
 const ASSETS = [
   "./",
   "./index.html",
