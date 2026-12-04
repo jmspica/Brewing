@@ -1,0 +1,2442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="바리스타 교육용 브루잉 추출 변수 시뮬레이터">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161f25" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="추출 시뮬레이터">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>브루잉 추출 변수 시뮬레이터</title>
+<style>
+/* Layout: 왼쪽 레시피 조절 패널, 오른쪽 브루잉 컨트롤 차트 + 맛 레이더 + 진단. 아래 트러블슈팅·변수 노트·근거. */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --ink: #16222b;
+  --muted: #5a6871;
+  --line: #d8e0e4;
+  --accent: #0b6e83;
+  --accent-soft: rgba(11, 110, 131, 0.14);
+  --base: #98a5ac;
+  --good: #2c7a4b;
+  --good-soft: rgba(44, 122, 75, 0.12);
+  --warn: #a8640a;
+  --bad: #b3261e;
+  --font-display: "Gowun Batang", "Nanum Myeongjo", serif;
+  --font-body: "Brew Sans KR", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1418; --surface: #161f25; --ink: #e4ecef; --muted: #98a7af; --line: #2a363d;
+    --accent: #4db4ca; --accent-soft: rgba(77, 180, 202, 0.18); --base: #67767e;
+    --good: #5cc184; --good-soft: rgba(92, 193, 132, 0.14); --warn: #e0a23a; --bad: #f07167;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #161f25; --ink: #e4ecef; --muted: #98a7af; --line: #2a363d;
+  --accent: #4db4ca; --accent-soft: rgba(77, 180, 202, 0.18); --base: #67767e;
+  --good: #5cc184; --good-soft: rgba(92, 193, 132, 0.14); --warn: #e0a23a; --bad: #f07167;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.55; word-break: keep-all;
+}
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 56px; display: grid; gap: 20px; }
+header h1 { font-family: var(--font-display); font-size: 28px; line-height: 1.25; margin: 0 0 6px; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 76ch; }
+.summary {
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 10px; padding: 14px 18px; font-size: 16px;
+}
+.summary strong { color: var(--accent); }
+.grid { display: grid; grid-template-columns: minmax(330px, 430px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 16px; }
+.panel h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.group { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.group:first-of-type { border-top: 0; padding-top: 0; }
+.group h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0; letter-spacing: 0.02em; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: inherit; font-size: 13px; border: 1px solid var(--line); background: transparent; color: var(--ink);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.seg button {
+  font: inherit; font-size: 13px; background: transparent; color: var(--ink); border: 0; border-left: 1px solid var(--line);
+  padding: 7px 6px; cursor: pointer; line-height: 1.3;
+}
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.seg button small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.field-label { font-weight: 600; font-size: 14px; }
+.field { display: grid; gap: 6px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ctrl { display: grid; gap: 3px; }
+.ctrl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ctrl-head label { font-weight: 600; font-size: 14px; }
+.ctrl-val { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ctrl-val small { color: var(--muted); font-weight: 400; font-size: 11.5px; margin-left: 4px; }
+.ctrl-hint { font-size: 12px; color: var(--muted); }
+.ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.track { position: relative; height: 24px; }
+.track .rail { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--line); }
+.track .band { position: absolute; top: 8px; height: 8px; border-radius: 3px; background: var(--good); opacity: 0.35; }
+.track input[type="range"] { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; height: 24px; cursor: pointer; }
+.track input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 24px; }
+.track input[type="range"]::-moz-range-track { background: transparent; height: 24px; }
+.track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); margin-top: 3px; }
+.track input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); }
+.note { font-size: 12.5px; color: var(--muted); background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.note.warn { color: var(--warn); }
+.pourplan { font-size: 13px; font-variant-numeric: tabular-nums; background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
+.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.right { display: grid; gap: 20px; }
+.charts { display: grid; grid-template-columns: 1fr; gap: 24px; }
+.chart-box { display: grid; gap: 8px; align-content: start; }
+.chart-box h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.chart-box p.cap { margin: 0; font-size: 12px; color: var(--muted); }
+svg text { font-family: var(--font-body); }
+.zl { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+#bcc, #radar { width: 100%; display: block; }
+#bcc { max-width: 580px; margin: 0 auto; }
+#radar { max-width: 440px; margin: 0 auto; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.sw-base { width: 18px; height: 0; border-top: 2px dashed var(--base); }
+.sw-cur { width: 14px; height: 10px; background: var(--accent-soft); border: 2px solid var(--accent); border-radius: 2px; }
+.dot-cur { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.dot-base { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--base); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.stat .v small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+.stat .d { font-size: 12px; font-variant-numeric: tabular-nums; }
+.d.up { color: var(--good); } .d.down { color: var(--bad); } .d.flat { color: var(--muted); }
+.diag { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.diag li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; font-size: 13.5px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.pill { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; color: var(--surface); white-space: nowrap; margin-top: 2px; }
+.pill.bad { background: var(--bad); } .pill.warn { background: var(--warn); } .pill.good { background: var(--good); } .pill.info { background: var(--accent); }
+.bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 18px; }
+.bar-row { display: grid; gap: 3px; }
+.bar-top { display: flex; justify-content: space-between; font-size: 13px; }
+.bar-top b { font-weight: 600; }
+.bar-top span { font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: 8px; background: var(--line); border-radius: 4px; }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; transition: width 0.25s ease; }
+.bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: 0.5; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start; background: var(--surface); }
+.card h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.card p, .card ol, .card ul { margin: 0; font-size: 13.5px; }
+.card ol, .card ul { padding-left: 18px; display: grid; gap: 3px; }
+.card .why { color: var(--muted); font-size: 12.5px; }
+.card .btn { justify-self: start; }
+.ev { font-size: 11px; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; justify-self: start; }
+.ev.strong { color: var(--good); } .ev.mid { color: var(--warn); } .ev.weak { color: var(--muted); }
+.section-title { font-family: var(--font-display); font-size: 21px; margin: 8px 0 0; }
+.method { font-size: 13.5px; color: var(--muted); }
+.method p { margin: 0 0 8px; max-width: 90ch; }
+.method strong { color: var(--ink); font-weight: 600; }
+.method ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.method a { color: var(--accent); }
+.flash { animation: flash 0.9s ease; }
+@keyframes flash { from { box-shadow: 0 0 0 4px var(--accent-soft); } to { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .bar .fill { transition: none; } .flash { animation: none; } }
+[hidden] { display: none !important; }
+.win-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.win-row label { font-weight: 600; }
+.win-row input { width: 64px; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+.win-row .btn { padding: 4px 10px; font-size: 12px; }
+.inv { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.inv-panel { display: grid; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.gear-now { font-size: 13px; }
+.gear-now b { color: var(--accent); }
+#radar .handle { cursor: grab; }
+#radar .handle:focus { outline: none; stroke-width: 5; }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+/* ---------- 반응형: 웹 ---------- */
+@media (min-width: 901px) {
+  /* 레시피 패널은 화면에 고정되고 안에서 스크롤 → 결과를 보면서 조절 */
+  .grid > .panel:first-child { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (min-width: 1700px) {
+  .wrap { max-width: 1640px; }
+  .charts { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+/* ---------- 반응형: 모바일 ---------- */
+.mbar { display: none; }
+@media (max-width: 900px) {
+  .wrap { padding: 18px 14px 120px; gap: 16px; }
+  header h1 { font-size: 23px; }
+  header p { font-size: 14px; }
+  .summary { font-size: 14.5px; padding: 12px 14px; }
+  .panel { padding: 14px; }
+  .seg button { font-size: 12.5px; padding: 9px 4px; }
+  .seg button small { font-size: 10.5px; }
+  .track { height: 34px; }
+  .track .rail { top: 15px; }
+  .track .band { top: 13px; }
+  .track input[type="range"] { height: 34px; }
+  .track input[type="range"]::-webkit-slider-runnable-track { height: 34px; }
+  .track input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: 4px; }
+  .track input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; }
+  .bars { grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stat .v { font-size: 19px; }
+  .cards { grid-template-columns: 1fr; }
+  .section-title { font-size: 19px; }
+  #bcc text { font-size: 17px; }
+  #radar text { font-size: 19px; }
+  .mbar {
+    display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    transition: transform 0.2s ease;
+  }
+  .mbar.off { transform: translateY(110%); }
+  .mbar .nums { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mbar .nums span { color: var(--accent); }
+  .mbar .chg { font-size: 12px; color: var(--muted); }
+  .mbar .btn { padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .mbar { transition: none; } }
+
+/* =====================================================================
+   앱 레이아웃: 상단 앱 바 + 화면(시뮬레이터 / 문제 해결 / 노트)
+   데스크톱: 왼쪽 설정(고정·내부 스크롤) + 오른쪽 결과 대시보드
+   모바일: 하단 탭(레시피 / 결과 / 문제 해결 / 노트), 레시피 화면 상단에 실시간 결과 띠
+   ===================================================================== */
+.appbar { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); }
+.appbar-in { max-width: 1480px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 16px; }
+.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand b { font-family: var(--font-display); font-size: 20px; line-height: 1.25; }
+.brand span { font-size: 12px; color: var(--muted); }
+.tabs { margin-left: auto; display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; }
+.tabs a { font-size: 14px; padding: 7px 14px; border-radius: 7px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+.tabs a:focus-visible, .bottomnav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { max-width: 1480px; margin: 0 auto; padding: 20px 20px 48px; }
+.view { display: none; }
+body[data-view="sim"] #view-sim, body[data-view="recipe"] #view-sim, body[data-view="results"] #view-sim { display: grid; }
+body[data-view="trouble"] #view-trouble, body[data-view="notes"] #view-notes { display: grid; gap: 18px; }
+.view-head h1 { font-family: var(--font-display); font-size: 26px; margin: 4px 0 6px; text-wrap: balance; }
+.view-head p { margin: 0; color: var(--muted); max-width: 72ch; }
+
+#view-sim { grid-template-columns: 410px minmax(0, 1fr); gap: 20px; align-items: start; }
+
+/* 설정 패널 */
+.controls { position: sticky; top: 78px; max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain; padding: 0; gap: 0; }
+.menu { padding: 16px 18px; display: grid; gap: 10px; }
+.menu .row-btns .btn { flex: 1; }
+.acc { border-top: 1px solid var(--line); }
+.acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 14px 18px; user-select: none; }
+.acc > summary::-webkit-details-marker { display: none; }
+.acc > summary:hover { background: var(--bg); }
+.acc > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.acc > summary .no { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.acc > summary .no.adv { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.acc > summary .t { font-weight: 600; font-size: 15px; white-space: nowrap; }
+.acc > summary .s { margin-left: auto; font-size: 12.5px; color: var(--muted); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.acc > summary::after { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 2px 4px 4px; transition: transform 0.2s ease; }
+.acc[open] > summary::after { transform: rotate(-135deg); margin-bottom: -2px; }
+.acc-body { padding: 4px 18px 20px; display: grid; gap: 18px; }
+.switch.small { font-weight: 400; font-size: 13px; }
+
+/* 슬라이더 값 + 미세 조절 버튼 */
+.valbox { display: inline-flex; align-items: center; gap: 6px; }
+.step { font: inherit; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.step:hover { border-color: var(--accent); color: var(--accent); }
+.step:active { background: var(--accent-soft); }
+.ctrl-val { min-width: 0; text-align: right; }
+
+/* 결과 대시보드 */
+.results { display: grid; gap: 16px; min-width: 0; }
+.verdict { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; }
+.verdict .badge { font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+.badge.good { background: var(--good-soft); color: var(--good); }
+.badge.warn { background: rgba(168, 100, 10, 0.13); color: var(--warn); }
+.badge.info { background: var(--accent-soft); color: var(--accent); }
+.verdict .msg strong { color: var(--accent); }
+.stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border-radius: 12px; padding: 12px 14px 12px; position: relative; overflow: hidden; }
+.stat::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: var(--line); }
+.stat.good::before { background: var(--good); }
+.stat.warn::before { background: var(--warn); }
+.stat .v { font-size: 28px; }
+.stat .tg { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.stat .st { font-size: 12px; font-weight: 600; }
+.stat.good .st { color: var(--good); }
+.stat.warn .st { color: var(--warn); }
+
+.chartcard { padding: 0 18px 18px; gap: 0; }
+.ctabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 -18px; padding: 0 12px; overflow-x: auto; }
+.ctabs button { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 13px 12px 11px; cursor: pointer; white-space: nowrap; }
+.ctabs button:hover { color: var(--ink); }
+.ctabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.ctabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cpanel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; padding-top: 18px; }
+.cpanel[hidden] { display: none; }
+.cpanel .side { display: grid; gap: 16px; align-content: start; }
+.cpanel .bars { grid-template-columns: 1fr 1fr; }
+#radar { max-width: 480px; }
+#bcc { max-width: 600px; }
+.legend.col { flex-direction: column; gap: 8px; font-size: 12.5px; }
+.sw-spread { width: 18px; height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.45; }
+.sw-band { width: 14px; height: 12px; background: var(--accent); opacity: 0.15; border-radius: 2px; }
+.sw-meas { width: 10px; height: 10px; background: var(--ink); transform: rotate(45deg); }
+.measure { border-top: 1px solid var(--line); padding-top: 14px; }
+
+/* 문제 해결·노트 카드 */
+#view-trouble .cards, #view-notes .cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.card .btn { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.card .btn:hover { filter: brightness(1.08); }
+
+.bottomnav { display: none; }
+
+@media (min-width: 901px) {
+  .mbar { display: none !important; }
+}
+@media (max-width: 1180px) and (min-width: 901px) {
+  #view-sim { grid-template-columns: 360px minmax(0, 1fr); }
+  .cpanel { grid-template-columns: 1fr; }
+  #radar, #bcc { margin: 0 auto; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 모바일 */
+@media (max-width: 900px) {
+  .appbar-in { padding: 10px 14px; }
+  .brand b { font-size: 18px; }
+  .brand span { font-size: 11px; }
+  .tabs { display: none; }
+  .app { padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); }
+  #view-sim { grid-template-columns: 1fr; gap: 14px; }
+  body[data-view="recipe"] .results { display: none; }
+  body[data-view="results"] .controls { display: none; }
+  .controls { position: static; max-height: none; overflow: visible; }
+  .mbar {
+    display: grid !important; position: sticky; top: 59px; left: auto; right: auto; bottom: auto; z-index: 5;
+    transform: none; box-shadow: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0;
+    background: var(--surface); padding: 10px 14px;
+  }
+  .menu { padding: 14px; }
+  .acc > summary { padding: 14px; }
+  .acc-body { padding: 4px 14px 18px; }
+  .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat .v { font-size: 24px; }
+  .chartcard { padding: 0 14px 14px; }
+  .ctabs { margin: 0 -14px; padding: 0 6px; }
+  .cpanel { grid-template-columns: 1fr; gap: 18px; }
+  .cpanel .bars { grid-template-columns: 1fr 1fr; }
+  .step { width: 34px; height: 34px; font-size: 18px; }
+  .view-head h1 { font-size: 22px; }
+  #view-trouble .cards, #view-notes .cards { grid-template-columns: 1fr; }
+  .bottomnav {
+    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bottomnav a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); text-decoration: none; }
+  .bottomnav a svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bottomnav a[aria-current="page"] { color: var(--accent); }
+}
+
+/* 긴 라벨과 값·버튼이 부딪히지 않게 */
+.ctrl-head { flex-wrap: wrap; row-gap: 6px; }
+.ctrl-head > label { white-space: nowrap; }
+.ctrl-head .valbox { margin-left: auto; }
+
+/* ---------- 슬라이더: 손잡이(동그라미)를 잡고 끌 때만 값이 바뀜 ----------
+   트랙을 누르거나 스크롤하다 스쳐도 값이 변하지 않도록 입력 자체는 터치를 받지 않고(pointer-events:none),
+   손잡이만 받는다. 손잡이는 보이는 크기보다 넓은 투명 영역을 둬서 잡기 쉽게 한다. 키보드 조작은 그대로. */
+.track { --tw: 30px; height: 30px; }
+.track .rail { top: 13px; left: calc(var(--tw) / 2 - 6px); right: calc(var(--tw) / 2 - 6px); }
+.track .band { top: 11px; }
+.track input[type="range"] { height: 30px; pointer-events: none; touch-action: pan-y; cursor: default; }
+.track input[type="range"]::-webkit-slider-runnable-track { height: 30px; }
+.track input[type="range"]::-webkit-slider-thumb {
+  pointer-events: auto; cursor: grab; box-sizing: border-box; width: var(--tw); height: var(--tw); margin-top: 0; border: 0; box-shadow: none;
+  background: radial-gradient(circle closest-side, var(--accent) 0 8.5px, var(--surface) 9px 11.5px, var(--accent) 12px 13px, transparent 13.5px);
+  transition: transform 0.12s ease;
+}
+.track input[type="range"]::-moz-range-thumb {
+  pointer-events: auto; cursor: grab; box-sizing: border-box; width: var(--tw); height: var(--tw); border: 0; box-shadow: none;
+  background: radial-gradient(circle closest-side, var(--accent) 0 8.5px, var(--surface) 9px 11.5px, var(--accent) 12px 13px, transparent 13.5px);
+}
+.track input[type="range"]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.15); }
+.track input[type="range"]:active::-moz-range-thumb { cursor: grabbing; }
+@media (max-width: 900px) {
+  .track { --tw: 44px; height: 44px; }
+  .track .rail { top: 20px; left: calc(var(--tw) / 2 - 8px); right: calc(var(--tw) / 2 - 8px); }
+  .track .band { top: 18px; }
+  .track input[type="range"] { height: 44px; }
+  .track input[type="range"]::-webkit-slider-runnable-track { height: 44px; }
+  .track input[type="range"]::-webkit-slider-thumb { background: radial-gradient(circle closest-side, var(--accent) 0 9.5px, var(--surface) 10px 12.5px, var(--accent) 13px 14px, transparent 14.5px); }
+  .track input[type="range"]::-moz-range-thumb { background: radial-gradient(circle closest-side, var(--accent) 0 9.5px, var(--surface) 10px 12.5px, var(--accent) 13px 14px, transparent 14.5px); }
+}
+
+/* ---------- 붓기 표: 차수별 물 양·시작 시각 ---------- */
+.ctrl-head .field-label small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.ptable { display: grid; gap: 6px; }
+.prow { display: grid; grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.prow.phead { font-size: 12px; color: var(--muted); font-weight: 600; }
+.prow.phead span:not(:first-child) { text-align: center; }
+.prow.bloom { padding-bottom: 8px; border-bottom: 1px dashed var(--line); margin-bottom: 2px; }
+.prow .lab { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.prow .lab b { font-size: 14px; }
+.prow .lab small { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prow .lab small.late { color: var(--warn); font-weight: 600; }
+.pcell { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pcell input { flex: 1; width: 100%; min-width: 0; text-align: center; font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 5px 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); -moz-appearance: textfield; }
+.pcell input::-webkit-outer-spin-button, .pcell input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pcell input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.pcell input.late { border-color: var(--warn); color: var(--warn); }
+.pcell .fixed { flex: 1; text-align: center; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+#btn-even { flex: 1; }
+@media (max-width: 900px) {
+  .prow { grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  /* 아이폰: 16px보다 작은 입력칸은 누를 때 화면이 확대되므로 16px */
+  input[type="number"], input[type="text"] { font-size: 16px; }
+}
+
+/* ---------- 실측 입력·비교 ---------- */
+.measure { display: grid; gap: 10px; }
+.mgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mf { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; min-width: 0; }
+.mf.wide { grid-column: 1 / -1; }
+.mi { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mi em { font-style: normal; font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.mf input { width: 100%; min-width: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-variant-numeric: tabular-nums; }
+.mf input[type="number"] { -moz-appearance: textfield; }
+.mf input::-webkit-outer-spin-button, .mf input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mf input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.mf input::placeholder { color: var(--muted); font-weight: 400; opacity: .7; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.cmp th, table.cmp td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.cmp thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.cmp tbody th { text-align: left; font-weight: 600; }
+table.cmp td.big { color: var(--warn); font-weight: 700; }
+table.cmp td.ok { color: var(--good); }
+.sw-rec { width: 9px; height: 9px; border: 1.6px solid var(--muted); background: var(--surface); transform: rotate(45deg); }
+.sw-cal { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.danger { color: var(--bad); }
+.btn.danger.armed { background: var(--bad); color: var(--surface); border-color: var(--bad); }
+.linkbtn { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ---------- 추출 기록 화면 ---------- */
+body[data-view="log"] #view-log { display: grid; gap: 16px; }
+.calcard { gap: 12px; }
+.calhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.calhead h2 { margin: 0; font-size: 17px; color: var(--ink); }
+.calgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.calitem { background: var(--bg); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.calitem .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+.calitem .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calitem .s { font-size: 12px; color: var(--muted); }
+.calcard.off .calgrid { opacity: .55; }
+.logbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.logbar .seg { min-width: 220px; }
+.log-store { margin: 0; font-size: 13px; color: var(--muted); }
+.reclist { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+.rec { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+.rec.hl { outline: 2px solid var(--accent); }
+.rec header { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.rec .no { font-weight: 700; color: var(--accent); }
+.rec .date { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rec .tag { font-size: 12px; background: var(--bg); padding: 2px 8px; border-radius: 999px; }
+.rec .memo { flex-basis: 100%; font-weight: 600; overflow-wrap: anywhere; }
+.rec .recipe { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.rec footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.rec footer .btns { margin-left: auto; display: flex; gap: 6px; }
+.rec footer .btn { padding: 6px 10px; font-size: 13px; }
+.reclist .empty { color: var(--muted); margin: 8px 0; }
+@media (max-width: 900px) {
+  .mgrid { grid-template-columns: 1fr 1fr; }
+  .mgrid .mf:nth-child(3) { grid-column: 1 / -1; }
+  .mf input { font-size: 16px; }
+  .calgrid { grid-template-columns: 1fr; }
+  .reclist { grid-template-columns: 1fr; }
+  .bottomnav { grid-template-columns: repeat(5, 1fr); }
+  .bottomnav a { font-size: 11px; }
+  .logbar .row-btns { width: 100%; }
+  .logbar .row-btns .btn { flex: 1 1 calc(50% - 8px); }
+}
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.um-row { margin-top: 10px; }
+.um-row input { width: 84px; }
+@font-face{font-family:"Brew Sans KR";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/brew-sans-kr-400.woff2) format("woff2")}
+@font-face{font-family:"Brew Sans KR";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/brew-sans-kr-500.woff2) format("woff2")}
+@font-face{font-family:"Brew Sans KR";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/brew-sans-kr-600.woff2) format("woff2")}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-0.woff2) format("woff2");unicode-range:U+BBAC}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-1.woff2) format("woff2");unicode-range:U+C789}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-2.woff2) format("woff2");unicode-range:U+B9DB}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-3.woff2) format("woff2");unicode-range:U+ACB0,U+B8E8,U+BCC0}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-4.woff2) format("woff2");unicode-range:U+ADFC,U+B178,U+B808,U+BE0C,U+C640,U+CD94,U+CD9C}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-5.woff2) format("woff2");unicode-range:U+39,U+AC70,U+B85D,U+BB38,U+C218,U+C81C,U+D130,U+D2B8,U+D574}
+@font-face{font-family:"Gowun Batang";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/gowun-700-6.woff2) format("woff2");unicode-range:U+20,U+30,U+31,U+32,U+33,U+34,U+35,U+36,U+37,U+38,U+AE30,U+C2DC,U+C774}
+/* ===== 설치형 앱 전용 ===== */
+.appbar { padding-top: env(safe-area-inset-top); }
+.install-btn { flex: none; background: var(--accent); color: var(--surface); border-color: var(--accent); font-weight: 600; }
+.install-btn:hover { filter: brightness(1.08); }
+.tabs + .install-btn { margin-left: 4px; }
+.app-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; z-index: 40; width: min(92vw, 460px);
+  background: var(--ink); color: var(--surface); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5;
+  display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.22); }
+.app-toast[hidden] { display: none; }
+.app-toast span { flex: 1; }
+.app-toast button { font: inherit; font-size: 13px; font-weight: 600; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+@media (max-width: 900px) {
+  .install-btn { margin-left: auto; padding: 7px 12px; font-size: 13px; }
+  .app-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (display-mode: standalone) { .install-btn { display: none !important; } }
+</style>
+</head>
+<body data-view="sim">
+<header class="appbar">
+  <div class="appbar-in">
+    <div class="brand">
+      <b>브루잉 추출 시뮬레이터</b>
+      <span>바리스타 교육용 · 연구 경향을 옮긴 모델이라 실측값은 아니에요</span>
+    </div>
+    <nav class="tabs" aria-label="화면">
+      <a href="#sim" data-nav="sim">시뮬레이터</a>
+      <a href="#log" data-nav="log">추출 기록</a>
+      <a href="#trouble" data-nav="trouble">맛 문제 해결</a>
+      <a href="#notes" data-nav="notes">변수 노트·근거</a>
+    </nav>
+    <button class="btn install-btn" type="button" id="btn-install" hidden>앱 설치</button>
+  </div>
+</header>
+
+<main class="app">
+  <!-- ===== 시뮬레이터 ===== -->
+  <div class="view" id="view-sim">
+    <aside class="panel controls" aria-label="레시피 설정">
+      <div class="mbar" id="mbar" role="status" aria-live="polite">
+        <div><div class="nums" id="mbar-nums"></div><div class="chg" id="mbar-chg"></div></div>
+        <button class="btn primary" type="button" id="mbar-go">결과 보기</button>
+      </div>
+
+      <div class="menu">
+        <div class="seg" id="seg-serve" role="group" aria-label="메뉴">
+          <button type="button" data-v="hot">핫 브루잉<small>16g · 250g + 물 40g</small></button>
+          <button type="button" data-v="ice">아이스 브루잉<small>서버에 얼음</small></button>
+        </div>
+        <div class="seg" id="seg-mode" role="group" aria-label="추출 방식">
+          <button type="button" data-v="ps">푸어스테디<small>매장 추출</small></button>
+          <button type="button" data-v="hand">핸드드립<small>교육용</small></button>
+        </div>
+        <div class="row-btns">
+          <button class="btn" type="button" id="btn-setbase">지금 설정을 기준으로</button>
+          <button class="btn" type="button" id="btn-reset">기준으로 되돌리기</button>
+        </div>
+      </div>
+
+      <details class="acc">
+        <summary><span class="no">1</span><span class="t">원두</span><span class="s" id="sum-bean"></span></summary>
+        <div class="acc-body">
+          <div class="field">
+            <span class="field-label" id="lb-process">가공 방식</span>
+            <div class="seg" id="seg-process" role="group" aria-labelledby="lb-process">
+              <button type="button" data-v="washed">워시드</button>
+              <button type="button" data-v="honey">허니</button>
+              <button type="button" data-v="natural">내추럴</button>
+            </div>
+            <label class="switch small" for="anaer-on"><input type="checkbox" id="anaer-on"> 무산소(애너로빅) 발효 더하기</label>
+            <div class="note" id="proc-note"></div>
+          </div>
+          <div id="sl-roast"></div>
+          <div class="field">
+            <div class="win-row">
+              <label for="win-lo">목표 수율</label>
+              <input type="number" id="win-lo" min="14" max="26" step="0.5" inputmode="decimal"> ~ <input type="number" id="win-hi" min="14" max="26" step="0.5" inputmode="decimal"> %
+              <button class="btn" type="button" id="win-reset">참고값으로</button>
+            </div>
+            <div class="ctrl-hint">기본값은 가공별 현장 경험칙이에요. 매장 시음으로 정한 원두별 목표를 입력하세요.</div>
+          </div>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span class="no">2</span><span class="t">도구</span><span class="s" id="sum-gear"></span></summary>
+        <div class="acc-body">
+          <div class="field">
+            <span class="field-label" id="lb-dripper">드리퍼</span>
+            <div class="seg" id="seg-dripper" role="group" aria-labelledby="lb-dripper">
+              <button type="button" data-v="v60">V60 02<small>60° 원뿔</small></button>
+              <button type="button" data-v="neo">V60 NEO 02<small>빠른 유속</small></button>
+              <button type="button" data-v="ufo">UFO<small>80° 원뿔</small></button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="lb-filter">필터</span>
+            <div class="seg" id="seg-filter" role="group" aria-labelledby="lb-filter">
+              <button type="button" data-v="hario">하리오 기본<small>기준 유속</small></button>
+              <button type="button" data-v="ufoA">UFO 타입 A<small>중간·통제</small></button>
+              <button type="button" data-v="t90">카펙 T-90<small>빠른 유속</small></button>
+            </div>
+          </div>
+          <div class="note warn" id="fit-note" hidden></div>
+        </div>
+      </details>
+
+      <details class="acc" open>
+        <summary><span class="no">3</span><span class="t">레시피</span><span class="s" id="sum-recipe"></span></summary>
+        <div class="acc-body">
+          <div class="field">
+            <span class="field-label" id="lb-grinder">그라인더</span>
+            <div class="seg" id="seg-grinder" role="group" aria-labelledby="lb-grinder">
+              <button type="button" data-v="ek43">EK43<small>다이얼 0–16</small></button>
+              <button type="button" data-v="com">코만단테 C40<small>클릭</small></button>
+              <button type="button" data-v="um">µm<small>직접 입력</small></button>
+            </div>
+          </div>
+          <div id="sl-grind"></div>
+          <div id="sl-temp"></div>
+          <div id="sl-dose"></div>
+          <div id="sl-ice" hidden></div>
+          <div id="sl-bypass"></div>
+          <div class="note" id="dose-note"></div>
+        </div>
+      </details>
+
+      <details class="acc" open>
+        <summary><span class="no">4</span><span class="t">붓기</span><span class="s" id="sum-pour"></span></summary>
+        <div class="acc-body">
+          <div class="field">
+            <div class="ctrl-head">
+              <span class="field-label" id="lb-pours">붓기 차수 <small>(뜸 제외)</small></span>
+              <span class="valbox">
+                <button type="button" class="step" id="pours-dec" aria-label="붓기 차수 줄이기">−</button>
+                <span class="ctrl-val" id="val-pours" aria-live="polite"></span>
+                <button type="button" class="step" id="pours-inc" aria-label="붓기 차수 늘리기">+</button>
+              </span>
+            </div>
+            <label class="switch small" for="lock-total"><input type="checkbox" id="lock-total"> 차수를 바꿀 때 총 물량 고정 (고르게 나눔)</label>
+          </div>
+          <div class="field">
+            <span class="field-label" id="lb-tmode">시간 입력 방식</span>
+            <div class="seg" id="seg-tmode" role="group" aria-labelledby="lb-tmode">
+              <button type="button" data-v="gap">차수 간 간격<small>앞 차수 시작부터 몇 초</small></button>
+              <button type="button" data-v="abs">시작 시각<small>뜸 시작 0:00 기준</small></button>
+            </div>
+          </div>
+          <div class="ptable" id="ptable" role="table" aria-label="차수별 물 양과 시간"></div>
+          <div class="row-btns"><button class="btn" type="button" id="btn-even">같은 양·같은 간격으로 고르게</button></div>
+          <div class="ctrl-hint" id="pt-hint"></div>
+          <div class="pourplan" id="pourplan"></div>
+          <div id="hand-only" class="field">
+            <span class="field-label" id="lb-agit">붓기 세기 (교반)</span>
+            <div class="seg" id="seg-agit" role="group" aria-labelledby="lb-agit">
+              <button type="button" data-v="0">약하게</button>
+              <button type="button" data-v="1">보통</button>
+              <button type="button" data-v="2">강하게</button>
+            </div>
+            <div class="ctrl-hint">핸드드립은 붓는 높이·속도가 사람마다 달라 컵마다 편차가 커요.</div>
+          </div>
+          <div id="ps-only" class="field">
+            <span class="field-label" id="lb-pattern">붓기 패턴</span>
+            <div class="seg" id="seg-pattern" role="group" aria-labelledby="lb-pattern">
+              <button type="button" data-v="center">중앙 집중<small>좁은 원</small></button>
+              <button type="button" data-v="spiral">나선형<small>중간 원</small></button>
+              <button type="button" data-v="wide">넓은 원형<small>벽 가까이</small></button>
+            </div>
+            <div class="ctrl-hint">푸어스테디는 유속이 일정하고, 패턴·회차별 물 양·대기 시간을 프로그래밍해요.</div>
+          </div>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span class="no adv">+</span><span class="t">물 성분 (고급)</span><span class="s" id="sum-water"></span></summary>
+        <div class="acc-body">
+          <label class="switch" for="water-on"><input type="checkbox" id="water-on"> 물 성분을 맛에 반영</label>
+          <div id="water-box" hidden style="display:grid; gap:16px;">
+            <div id="sl-kh"></div>
+            <div id="sl-gh"></div>
+            <div id="sl-cl"></div>
+            <div class="note">물 성분은 수율·농도는 바꾸지 않고 맛 인식에만 반영합니다. 알칼리도(중탄산염)는 산미·과일감을 낮추고 쓴맛을 올리며(코펜하겐 대학 관능 실험), 잔류염소는 클린함을 깎습니다(감점 크기는 설명용 가정). 총경도는 통제 실험에서 뚜렷한 맛 차이가 없어 맛 점수에 넣지 않았습니다. KH × 1.22 환산은 pH 중성 부근에서 알칼리도 대부분이 중탄산염이라는 가정입니다.</div>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <section class="results" aria-label="예상 추출 결과">
+      <div class="verdict" id="summary" aria-live="polite"></div>
+      <div class="stats" id="stats"></div>
+
+      <section class="panel chartcard" aria-label="차트">
+        <div class="ctabs" role="tablist" aria-label="차트 선택">
+          <button type="button" role="tab" id="tab-taste" data-tab="taste" aria-controls="cp-taste" aria-selected="true">맛 프로필</button>
+          <button type="button" role="tab" id="tab-bcc" data-tab="bcc" aria-controls="cp-bcc" aria-selected="false">추출 차트 · 실측 비교</button>
+        </div>
+
+        <div class="cpanel" id="cp-taste" role="tabpanel" aria-labelledby="tab-taste">
+          <div class="chart-box">
+            <svg id="radar" viewBox="-40 -6 540 432" role="img" aria-label="맛 프로필 레이더 차트"></svg>
+            <div class="legend">
+              <span><i class="sw-base"></i>기준 레시피</span>
+              <span><i class="sw-cur"></i>현재 설정</span>
+              <span id="lg-target" hidden><i class="sw-base" style="border-top-color:var(--accent)"></i>목표 맛</span>
+            </div>
+          </div>
+          <div class="side">
+            <div class="bars" id="bars"></div>
+            <div class="inv">
+              <div class="row-btns">
+                <button class="btn" type="button" id="inv-toggle" aria-pressed="false">맛 그래프로 레시피 찾기</button>
+                <button class="btn" type="button" id="inv-reset" hidden>찾기 전 레시피로</button>
+              </div>
+              <div class="inv-panel" id="inv-panel" hidden>
+                <div class="gear-now" id="inv-gear"></div>
+                <p class="ctrl-hint" style="margin:0">레이더의 동그란 꼭짓점을 끌어 원하는 맛을 정하면, 아래에서 고른 변수만 움직여 가장 가까운 레시피를 찾습니다. 키보드는 꼭짓점을 선택한 뒤 화살표 키로 조절합니다.</p>
+                <div class="field">
+                  <span class="field-label" style="font-size:13px">바꿔도 되는 변수</span>
+                  <div class="chips" id="inv-vars"></div>
+                </div>
+                <div class="note" id="inv-msg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cpanel" id="cp-bcc" role="tabpanel" aria-labelledby="tab-bcc" hidden>
+          <div class="chart-box">
+            <svg id="bcc" viewBox="0 0 520 420" role="img" aria-label="추출 수율과 농도 위치를 보여주는 브루잉 컨트롤 차트"></svg>
+          </div>
+          <div class="side">
+            <div class="legend col">
+              <span><i class="dot-cur"></i>현재</span>
+              <span><i class="dot-base"></i><span id="lg-base">기준</span></span>
+              <span><i class="sw-spread"></i>예상 편차 범위(예시)</span>
+              <span><i class="sw-band"></i>목표 수율 범위</span>
+              <span><i class="sw-meas"></i>지금 입력한 실측값</span>
+              <span><i class="sw-rec"></i>저장한 기록(#번호, 같은 메뉴만)</span>
+              <span id="lg-cal" hidden><i class="sw-cal"></i><b>실측 보정 적용 중</b>: 예상값이 기록에 맞춰져 있어요</span>
+              <span>쓴맛·떫은맛은 위쪽(진할수록) 전체에서 커져요</span>
+            </div>
+            <div class="field measure" id="measure">
+              <span class="field-label">실측 결과 입력</span>
+              <div class="mgrid">
+                <label class="mf" for="m-bev"><span>최종 음료 무게</span><span class="mi"><input type="number" id="m-bev" min="5" max="1500" step="1" inputmode="decimal"><em>g</em></span></label>
+                <label class="mf" for="m-tds"><span>TDS</span><span class="mi"><input type="number" id="m-tds" min="0.3" max="5" step="0.01" placeholder="1.30" inputmode="decimal"><em>%</em></span></label>
+                <label class="mf" for="m-time"><span>실제 추출 시간</span><span class="mi"><input type="text" id="m-time" inputmode="decimal" autocomplete="off" spellcheck="false"><em>분:초</em></span></label>
+                <label class="mf wide" for="m-memo"><span>원두·메모 (선택)</span><input type="text" id="m-memo" maxlength="120" autocomplete="off" placeholder="예: 비로소 에티오피아, 로스팅 10일차"></label>
+              </div>
+              <div class="ctrl-hint" id="m-hint"></div>
+              <table class="cmp" id="m-cmp" aria-label="예상과 실측 비교"></table>
+              <div class="note" id="m-out"></div>
+              <label class="switch small" for="m-cal"><input type="checkbox" id="m-cal"> 저장하면서 모델 보정에 반영</label>
+              <div class="row-btns">
+                <button class="btn primary" type="button" id="m-save" disabled>기록 저장</button>
+                <button class="btn" type="button" id="m-clear">입력 지우기</button>
+              </div>
+              <div class="note" id="m-saved" role="status" hidden></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="diag-title">
+        <h2 id="diag-title">진단과 조정 힌트</h2>
+        <ul class="diag" id="diag"></ul>
+      </section>
+    </section>
+  </div>
+
+  <!-- ===== 추출 기록 ===== -->
+  <div class="view" id="view-log">
+    <div class="view-head">
+      <h1>추출 기록</h1>
+      <p>실측한 음료 무게·TDS·추출 시간을 그때의 레시피·예상값과 함께 저장해요. 고른 기록은 모델 보정에 반영할 수 있어요.</p>
+    </div>
+    <section class="panel calcard" aria-labelledby="cal-title">
+      <div class="calhead">
+        <h2 id="cal-title">실측 보정</h2>
+        <label class="switch" for="cal-on"><input type="checkbox" id="cal-on"> 시뮬레이터에 반영</label>
+      </div>
+      <div id="cal-body"></div>
+      <p class="ctrl-hint">보정 순서: ① 핫 기록의 음료 무게로 원두가 머금는 물 → ② 실제 추출 시간으로 물이 빠지는 속도 → ③ 실측 수율로 수율 배율. 원두·그라인더가 다른 기록을 섞으면 평균으로 보정되니, 원두가 바뀌면 그 원두 기록만 "보정에 반영"을 켜 두세요. 끄면 언제든 기본 모델로 돌아가요.</p>
+    </section>
+    <div class="logbar">
+      <div class="seg" id="seg-logf" role="group" aria-label="기록 보기">
+        <button type="button" data-v="all">전체</button>
+        <button type="button" data-v="hot">핫</button>
+        <button type="button" data-v="ice">아이스</button>
+      </div>
+      <div class="row-btns">
+        <button class="btn primary" type="button" id="log-new">새 실측 입력</button>
+        <button class="btn" type="button" id="log-csv">엑셀용 CSV 저장</button>
+        <button class="btn" type="button" id="log-json">백업 파일 저장</button>
+        <button class="btn" type="button" id="log-import">백업 불러오기</button>
+        <input type="file" id="log-file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <p class="log-store" id="log-store"></p>
+    <div class="row-btns" id="log-migrate-row" hidden><button class="btn" type="button" id="log-migrate"></button></div>
+    <div class="note" id="log-msg" role="status" hidden></div>
+    <div class="reclist" id="reclist"></div>
+  </div>
+
+  <!-- ===== 맛 문제 해결 ===== -->
+  <div class="view" id="view-trouble">
+    <div class="view-head">
+      <h1>맛 문제 해결</h1>
+      <p>컵에서 느낀 증상을 고르고 "시뮬레이터에 적용해보기"를 누르면, 조정한 레시피가 시뮬레이터에 바로 반영돼요.</p>
+    </div>
+    <div class="cards" id="trouble"></div>
+  </div>
+
+  <!-- ===== 변수 노트·근거 ===== -->
+  <div class="view" id="view-notes">
+    <div class="view-head">
+      <h1>변수 노트와 근거</h1>
+      <p>각 변수가 맛을 바꾸는 원리와, 이 모델이 어디까지 연구에 기대고 어디부터 가정인지 정리했어요.</p>
+    </div>
+    <div class="cards" id="notes"></div>
+    <section class="panel method" aria-labelledby="method-title">
+      <h2 id="method-title" style="color:var(--ink)">이 모델이 계산하는 방식</h2>
+
+    <p><strong>1단계: 레시피 → 추출 수율(PE)과 농도(TDS).</strong> 분쇄도·온도·시간·비율·교반·뜸으로 수율을 추정하고, 농도는 질량 보존식(농도 = 수율 × 원두량 ÷ 음료량, 원두 1g당 물 약 2g이 커피 찌꺼기에 남는다고 가정)으로 계산합니다. 총 추출 시간은 붓기 일정대로 물을 부은 뒤, 드리퍼에 고인 물이 분쇄도·원두량(커피층 두께)·드리퍼·필터·물 온도(점도)·교반·로스팅에 따라 빠지는 속도를 0.25초 단위로 계산한 결과값입니다. 그래서 붓기 간격을 줄이면 물이 쌓여 시간이 간격만큼 줄지 않고, 원두를 늘리면 물이 천천히 빠집니다. 실제 드립에서도 시간은 직접 정하는 값이 아니라 이 변수들의 결과라서, 시간을 보고 레시피를 진단하도록 만들었습니다.</p>
+    <p><strong>2단계: 수율·농도 → 맛.</strong> UC Davis 커피센터 연구를 따랐습니다. Batali 외(2020)에서 쓴맛·떫은맛·점성(바디)은 농도가 높을수록 커졌고 수율과는 유의한 관계가 없었습니다. 그래서 이 모델에서 수율만 올려서는 쓴맛이 오르지 않습니다. 신맛(시트러스·베리 포함)은 농도가 높고 수율이 낮을수록 커지고, 볶은 향·재 같은 향은 농도와 수율이 모두 높을 때 커집니다. 단맛은 농도가 낮을수록 커지는 경향(Frost 외 2020, 분획 실험)을 따랐지만, 농도 1.1% 아래로 묽어지면 밍밍해져 오히려 떨어지도록 막았습니다(교육용 가정). 과일감은 시트러스·베리와 과일향의 결과가 엇갈려 농도 영향을 넣지 않았습니다. 클린함, 미분·교반의 영향, 잔류염소 감점 크기는 설명용 가정입니다. Batali 외(2020)는 워시드 원두 한 종류로 실험했고, Frost 외(2020)는 로스팅 세 단계를 비교했습니다. 같은 '과일 향'이라도 원두와 향미 종류에 따라 농도에 반응하는 방향이 달랐으므로, 교육 때는 어떤 원두·어떤 향미를 평가한 결과인지 함께 설명하는 것이 좋습니다.</p>
+    <p><strong>온도에 대한 주의.</strong> 같은 연구에서 수율과 농도를 같게 맞추면 87·90·93°C 사이의 온도 차이는 맛에 거의 영향이 없었습니다. 그래서 이 모델에서 온도는 수율을 통해서만 맛을 바꿉니다.</p>
+    <p><strong>실측 보정.</strong> 저장한 기록 중 "보정에 반영"을 켠 것만으로 세 값을 맞춥니다. ① 핫 기록의 (붓는 물 + 추출 후 물 − 실측 음료 무게) ÷ 원두량으로 원두가 머금는 물(기본 2.0g/g), ② 실제 추출 시간이 있는 기록으로 물이 빠지는 속도 배율, ③ ①②를 적용한 예상 수율 대비 실측 수율(음료 무게 × TDS ÷ 원두량)의 기하평균으로 수율 배율. 기록이 적거나 원두·그라인더가 섞이면 평균값이 되므로, 원두별로 켜고 끄는 것을 권합니다. 맛 점수 계산식은 바꾸지 않고, 보정된 수율·농도를 거쳐 맛이 바뀝니다.</p>
+    <p><strong>단순화한 부분.</strong> 물이 빠지는 속도는 고인 물의 제곱근에 비례한다고 근사했습니다. 실제 드리퍼는 원뿔이라 수위와 여과 면적이 함께 변하지만, 붓기 간격·원두량에 따른 시간 변화 경향을 보여주는 데는 충분하다고 판단했습니다. 아이스 모드의 서버 온도는 드립 출구 온도를 물 온도보다 15°C 낮게(아이스 기본 94°C면 79°C), 얼음을 0°C로 가정해 계산합니다. 얼음이 다 녹는 기본값(100g)에서는 이 가정과 무관하게 서버 농도가 같지만, 얼음이 남는 양에서는 가정에 따라 농도가 달라집니다. 매장에서 추출 후 남은 얼음 무게를 재서 비교하면 가장 정확합니다.</p>
+    <p><strong>가공 방식</strong>은 수율에 0~2%(상대) 정도만 반영하고, 맛의 출발점(워시드 기준, 커핑 문헌의 경향)과 발효 향이 농도에 따라 커지는 정도를 다르게 했습니다. 무산소 발효는 가공과 함께 고르는 별도 조건입니다. 차트의 파란 띠는 목표 수율 범위로, 기본값은 현장 경험칙이며 매장에서 직접 바꿀 수 있습니다.</p>
+    <p><strong>도구 특성</strong>은 제조사·판매처 설명(유속, 두께, 밀도, 각도)을 상대값으로 옮겼고, 매장 원두와 그라인더로 실제 측정해 보정하는 것을 권합니다. 편차 범위(핸드드립 ±0.8%, 푸어스테디 ±0.3%)는 설명용 예시입니다.</p>
+    <ul>
+      <li><a href="https://www.nature.com/articles/s41598-020-73341-4">Batali 외 (2020), Scientific Reports: 온도·TDS·PE와 관능</a></li>
+      <li><a href="https://www.sca.coffee/sca-news/25/issue-13/towards-a-new-brewing-chart">Frost 외, SCA 25 Magazine: Towards a New Brewing Chart</a></li>
+      <li><a href="https://engineering.ucdavis.edu/news/uc-davis-coffee-center-contributes-research-new-brewing-control-chart">UC Davis Coffee Center: 새 브루잉 컨트롤 차트</a></li>
+      <li><a href="https://global.hario.com/product/new/v60_dripper_neo.html">HARIO V60 Dripper NEO 제품 설명</a></li>
+      <li><a href="https://thebasicbarista.com/blogs/reviews/ufo-dripper-review-the-80%C2%BA-coffee-dripper">UFO Dripper 리뷰(80° 각도, 타입 A 필터)</a></li>
+      <li><a href="https://link.springer.com/article/10.1038/srep24483">Uman 외 (2016), Scientific Reports: 입도 분포는 원산지·가공 방식과 무관</a></li>
+      <li><a href="https://pages.uoregon.edu/chendon/coffee_literature/coffee_lit_rev/2024_ep20_caffeine.pdf">Lindsey 외 (2024), Scientific Reports: 내추럴·워시드 로스팅 감량과 수율</a></li>
+      <li><a href="https://www.phtnet.org/research/download/pdf/me130.pdf">Knopp 외 (2006): 가공 방식과 생두 당 함량</a></li>
+      <li><a href="https://www.scielo.br/j/cta/a/HJHMqdbx3H3Y9sbczfKVymj/?lang=en">내추럴·허니·워시드 생두·원두 이화학 특성 비교 (Food Sci. Technol.)</a></li>
+      <li><a href="https://perfectdailygrind.com/2022/11/should-you-brew-experimentally-processed-coffees-differently/">Perfect Daily Grind: 실험적 가공 원두는 다르게 추출해야 할까</a></li>
+      <li><a href="https://www.cremashop.eu/en/products/cafec/medium-dark-roast-paper-filter-4">CAFEC T-90 사양(두께 0.28mm, 저밀도, 양면 크레이프)</a></li>
+      <li><a href="https://honestcoffeeguide.com/mahlkonig-ek43-0-16-grind-settings">Honest Coffee Guide: EK43(0–16) 분쇄 설정</a></li>
+      <li><a href="https://honestcoffeeguide.com/comandante-c40-mk4-grind-settings">Honest Coffee Guide: 코만단테 C40 MK4 분쇄 설정</a></li>
+      <li><a href="https://poursteady.com/education/why-poursteady/">Poursteady: 프로그래밍 가능한 붓기 패턴</a></li>
+    </ul>
+    </section>
+  </div>
+</main>
+
+<nav class="bottomnav" aria-label="화면">
+  <a href="#recipe" data-nav="recipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>레시피</a>
+  <a href="#results" data-nav="results"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>결과</a>
+  <a href="#log" data-nav="log"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M9 10h6M9 14h6M9 18h3"/></svg>기록</a>
+  <a href="#trouble" data-nav="trouble"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg>문제 해결</a>
+  <a href="#notes" data-nav="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>노트</a>
+</nav>
+
+<div class="app-toast" id="ios-hint" role="note" hidden><span>아이폰·아이패드는 Safari 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b>로 설치해요.</span><button type="button" id="ios-hint-x">닫기</button></div>
+<div class="app-toast" id="upd-toast" role="status" hidden><span>새 버전이 준비됐어요.</span><button type="button" id="upd-go">새로고침</button></div>
+<script>
+(function () {
+  "use strict";
+  // 이 기기(브라우저)에 저장하는 작은 설정·기록. 저장이 막힌 환경에서도 앱은 그대로 동작
+  var LS = {
+    get: function (k) { try { return localStorage.getItem("brewsim." + k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem("brewsim." + k, v); return true; } catch (e) { return false; } }
+  };
+
+  /* ---------- 상태 ---------- */
+  var DEFAULT = {
+    mode: "ps", process: "washed", anaer: false, winLo: null, winHi: null, roast: 40, grinder: "ek43", grind: 697.87, temp: 93, dose: 16, iceG: 0, bypass: 40,
+    dripper: "v60", filter: "hario",
+    bloomW: 40, pourList: [{ w: 70, t: 30 }, { w: 70, t: 60 }, { w: 70, t: 90 }], agit: 1, pattern: "spiral",
+    water: false, kh: 40, gh: 68, cl: 0
+  };
+  // 매장 핫 레시피: 93°C, 뜸 40g → 30초마다 70g × 3회 (총 250g), 원두 16g, 추출 후 물 40g → 농도 약 1.25%
+  // pourList: 뜸 뒤 본 붓기 차수별 { w: 물 양(g), t: 시작 시각(초, 뜸 시작 0:00 기준) }. 배열은 바꾸지 않고 늘 새로 만든다.
+  // 아이스 기본값: 원두 20g, 뜸 40g + 55g × 3 (뜨거운 물 205g), 서버 얼음 100g → 총 약 1:15
+  // 뜨거운 물이 적어 수율이 떨어지므로 EK43 약 0.8다이얼 곱게(12.5), 온도 +1°C (원두가 많아 물이 천천히 빠지는 효과도 있음)
+  var DEFAULT_ICE = Object.assign({}, DEFAULT, { dose: 20, pourList: [{ w: 55, t: 30 }, { w: 55, t: 60 }, { w: 55, t: 90 }], iceG: 100, bypass: 0, grind: 666.72, temp: 94 });
+  [DEFAULT, DEFAULT_ICE].forEach(function (d) { d.pourList.forEach(Object.freeze); Object.freeze(d.pourList); });
+  var serve = "hot";
+  var states = { hot: Object.assign({}, DEFAULT), ice: Object.assign({}, DEFAULT_ICE) };
+  var baselines = { hot: Object.assign({}, DEFAULT), ice: Object.assign({}, DEFAULT_ICE) };
+  var state = states.hot;
+  var baseline = baselines.hot;
+
+  /* 가공 방식: 추출 물리(수율)에는 작게, 맛의 출발점과 '수율이 오를 때 맛이 변하는 방식'에는 크게 반영.
+     - 같은 분쇄 설정에서 입도 분포는 가공 방식과 거의 무관(Uman 외 2016) → 유속·미분 효과는 넣지 않음
+     - 같은 조건 추출 시 가공별 TDS 차이 작음(Kalosi 연구) → 수율 차이는 +0~2%(상대) 수준
+     - 맛 출발점: 워시드 기준. 내추럴·허니는 단맛·바디·과일감↑, 산미·클린함↓ (커핑 문헌 공통 경향)
+     - 무산소 발효는 수율이 오를수록 발효취가 커져 클린함이 빨리 떨어짐(현장 경험칙) */
+  var PROCESSES = {
+    washed: { name: "워시드", pe: 1.0, win: [19, 22], off: {},
+      note: "산미가 선명하고 클린함이 높은 출발점입니다. 과소추출되면 산미가 날카로워지기 쉬워 수율을 충분히(19~22%) 확보하는 쪽이 유리합니다." },
+    honey: { name: "허니", pe: 1.005, win: [18.5, 21.5], off: { sour: -0.3, sweet: 0.3, fruity: 0.3, body: 0.3, clean: -0.2 },
+      note: "워시드와 내추럴의 중간입니다. 커핑 평가에서 산미가 둥글고 단맛이 조금 더 있다는 경향이 있습니다." },
+    natural: { name: "내추럴", pe: 1.01, win: [18, 21], off: { sour: -0.6, sweet: 0.4, fruity: 1.2, body: 0.6, clean: -0.5, roasty: 0.2 },
+      note: "커핑 문헌에서 과일 향과 바디가 크고 산미가 부드럽다고 평가되는 가공입니다. 발효 향은 농도가 높을수록 도드라지게 했습니다." }
+  };
+  // 무산소 발효: 가공 방식과 별개인 발효 조건(산소 차단). 기존 가공 위에 더해짐
+  var ANAER = { pe: 1.01, off: { fruity: 0.5, body: 0.3, sweet: 0.1, clean: -0.7 },
+    note: "와인·럼·건과일 같은 발효 향과 무거운 바디가 더해집니다. 워시드 원두 연구(Batali 외 2020)에서 발효 향은 농도가 높을수록 커지고 수율이 높을수록 오히려 줄었습니다. 현장에서는 수율을 낮추라는 조언이 많지만, 먼저 농도를 낮춰(추출 후 물·비율) 비교해 보세요." };
+  function procName(s) { return PROCESSES[s.process].name + (s.anaer ? " · 무산소 발효" : ""); }
+  function getWin(s) { var w = PROCESSES[s.process].win; return [s.winLo != null ? s.winLo : w[0], s.winHi != null ? s.winHi : w[1]]; }
+  var DRIPPERS = {
+    v60: { name: "V60 02", flow: 1.0, heat: 0, clean: 0, cone: 60 },
+    neo: { name: "V60 NEO 02", flow: 1.15, heat: 0.5, clean: 0.5, cone: 60 },
+    ufo: { name: "UFO", flow: 0.97, heat: 0, clean: 0.2, cone: 80 }
+  };
+  var FILTERS = {
+    hario: { name: "하리오 기본", flow: 1.0, body: 0, clean: 0, cone: 60 },
+    ufoA: { name: "UFO 타입 A", flow: 0.92, body: 0.3, clean: 0.5, cone: 80 },
+    t90: { name: "카펙 T-90", flow: 1.18, body: 0.2, clean: 0.1, cone: 60 }
+  };
+  var ATTRS = [
+    ["sweet", "단맛"], ["sour", "신맛"], ["fruity", "과일감"], ["bitter", "쓴맛"],
+    ["astr", "떫은맛"], ["roasty", "로스티함"], ["body", "바디"], ["clean", "클린함"]
+  ];
+
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function sat(x, k) { return 1 - Math.exp(-x / k); }
+  function roastName(v) { return v < 17 ? "라이트" : v < 50 ? "미디엄 라이트" : v < 83 ? "미디엄" : "미디엄 다크"; }
+  function grindName(g) { return g < 400 ? "아주 가늘게" : g < 550 ? "가늘게" : g <= 850 ? "중간" : g <= 1050 ? "굵게" : "아주 굵게"; }
+  /* 그라인더 환산 (Honest Coffee Guide 범위 기준 근사):
+     EK43(0–16 다이얼): 180–803 µm → 다이얼 1당 약 39 µm
+     코만단테 C40 MK4: 제조사 기준 클릭당 약 30 µm (Red Clix는 15 µm) */
+  var G0 = 697.87;
+  var GRINDERS = {
+    ek43: { name: "EK43", unit: "다이얼", min: 6, max: 16, step: 0.1,
+      toUm: function (v) { return 180 + v * 38.9375; }, fromUm: function (u) { return Math.round((u - 180) / 38.9375 * 10) / 10; },
+      show: function (v) { return v.toFixed(1); }, band: [10, 14.5] },
+    com: { name: "코만단테 C40", unit: "클릭", min: 14, max: 38, step: 1,
+      toUm: function (v) { return v * 30; }, fromUm: function (u) { return Math.round(u / 30); },
+      show: function (v) { return String(v); }, band: [19, 25] },
+    um: { name: "µm 직접", unit: "µm", min: 200, max: 1300, step: 5,
+      toUm: function (v) { return v; }, fromUm: function (u) { return Math.round(u); },
+      show: function (v) { return String(Math.round(v)); }, band: [550, 800] }
+  };
+  function mmss(s) { s = Math.round(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function mainW(s) { return s.pourList.reduce(function (a, p) { return a + p.w; }, 0); }
+  function totalW(s) { return s.bloomW + mainW(s); }
+  function avgGap(s) { var L = s.pourList, n = L.length; return n > 1 ? (L[n - 1].t - L[0].t) / (n - 1) : 30; }
+  // 시작 시각은 앞 차수보다 최소 5초 뒤(순서 유지), 최대 10분
+  function normTimes(L) {
+    var out = [], prev = 0;
+    L.forEach(function (p) { var t = Math.min(600, Math.max(p.t, prev + 5)); out.push({ w: p.w, t: t }); prev = t; });
+    return out;
+  }
+  function fmtG(w) { w = Math.round(w * 10) / 10; return w % 1 ? w.toFixed(1) : String(w); }
+
+  /* ---------- 1단계: 레시피 → 시간, 수율, 농도 ---------- */
+  /* 추출 시간: 붓기 일정대로 물을 붓고(초당 5g), 원두가 먼저 자기 무게의 2배를 머금은 뒤
+     드리퍼에 고인 물이 빠지는 속도를 0.25초 단위로 계산한다.
+     빠지는 속도 ∝ √(고인 물) × 분쇄 굵기^1.5 × 드리퍼·필터 유속 × (16g/원두량)^0.5
+                  × 물 점도(온도 1°C당 약 1%) × 교반(강하면 미분이 내려가 느려짐) ÷ 로스팅(진할수록 미분 많음) */
+  var POUR_RATE = 5;
+  // 노즐 하나: 앞 붓기가 끝나야 다음 붓기를 시작 → 실제 시작 시각과 지연 여부
+  function pourSchedule(s) {
+    var list = [[0, s.bloomW, 0]], end = s.bloomW / POUR_RATE;
+    s.pourList.forEach(function (p) {
+      var start = Math.max(p.t, end);
+      list.push([start, p.w, start - p.t]);
+      end = start + p.w / POUR_RATE;
+    });
+    return list;
+  }
+  function simTime(s, k0, ret) {
+    var d = DRIPPERS[s.dripper], f = FILTERS[s.filter], r = s.roast / 100;
+    var agitFlow = s.mode === "hand" ? [1.04, 1, 0.95][s.agit] : { center: 0.97, spiral: 1, wide: 1.04 }[s.pattern];
+    var k = k0 * Math.pow(s.grind / G0, 1.5) * d.flow * f.flow * Math.pow(16 / s.dose, 0.5) *
+      (1 + 0.01 * (s.temp - 93)) * agitFlow / (1 + 0.06 * (r - 0.4));
+    var pours = pourSchedule(s);
+    var lastEnd = 0;
+    pours.forEach(function (p) { lastEnd = Math.max(lastEnd, p[0] + p[1] / POUR_RATE); });
+    var cap = (ret || 2) * s.dose, absorbed = 0, free = 0, dt = 0.25, t = 0;
+    while (t < 900) {
+      var inflow = 0;
+      for (var j = 0; j < pours.length; j++) {
+        var st = pours[j][0], en = st + pours[j][1] / POUR_RATE;
+        if (t >= st && t < en) inflow += POUR_RATE * dt;
+      }
+      var toBed = Math.min(inflow, cap - absorbed);
+      absorbed += toBed; free += inflow - toBed;
+      free -= Math.min(free, k * Math.sqrt(free) * dt);
+      t += dt;
+      if (t > lastEnd && free < 0.5) break;
+    }
+    return t;
+  }
+  function rawExtract(s, cal) {
+    cal = cal || activeCal();
+    var d = DRIPPERS[s.dripper], f = FILTERS[s.filter], r = s.roast / 100;
+    var W = totalW(s);
+    var ratio = W / s.dose, bloomX = s.bloomW / s.dose;
+    var sch = pourSchedule(s), lastPour = sch[sch.length - 1][0];
+    var time = simTime(s, K0 * cal.flow, cal.ret);
+    var agit = s.mode === "hand" ? [0.97, 1, 1.035][s.agit] : { center: 1.02, spiral: 1, wide: 0.97 }[s.pattern];
+    var bloomF = 1 - 0.03 * Math.max(0, (25 - s.pourList[0].t) / 25) - 0.015 * Math.max(0, 2 - bloomX);
+    var temp = s.temp + d.heat;
+    var raw = Math.pow(G0 / s.grind, 0.45) * (1 + 0.010 * (temp - 93)) * Math.pow(time / 165, 0.25) *
+      (1 - 0.06 * Math.pow((r - 0.3) / 0.7, 2)) * PROCESSES[s.process].pe * (s.anaer ? ANAER.pe : 1) * Math.pow(ratio / 15.625, 0.15) * agit * (1 + 0.012 * (s.pourList.length - 3)) * bloomF;
+    return { raw: raw, time: time, W: W, lastPour: lastPour };
+  }
+  /* 실측 보정: ret = 원두 1g이 머금는 물(g), flow = 물 빠지는 속도 배율, pe = 수율 배율.
+     기본값(CAL0)은 보정 없음. 사용자가 "시뮬레이터에 반영"을 켜고 반영할 기록을 고르면 activeCal()이 맞춘 값을 돌려줌 */
+  var CAL0 = Object.freeze({ ret: 2.0, flow: 1, pe: 1, n: 0 });
+  var calState = { on: LS.get("calOn") === "1", fit: null };
+  function activeCal() { return calState.on && calState.fit && calState.fit.n ? calState.fit : CAL0; }
+  // 기본 레시피가 정확히 2:45에 끝나도록 흐름 계수 보정
+  var K0 = (function () {
+    var lo = 0.05, hi = 20;
+    for (var i = 0; i < 40; i++) { var mid = Math.sqrt(lo * hi); if (simTime(DEFAULT, mid) > 165) lo = mid; else hi = mid; }
+    return Math.sqrt(lo * hi);
+  })();
+  var RAW0 = rawExtract(DEFAULT, CAL0).raw;
+  // 수율 상한: 원두에서 녹아 나올 수 있는 성분은 대략 28~30%뿐이라, 22%를 넘으면 28%를 향해 점점 덜 오르게(포화) 함.
+  // 분쇄를 아주 곱게(200~400 µm) 해도 값이 28%에 딱 붙지 않고 단계적으로 변함. 22% 이하는 그대로.
+  function peCap(x) { return x <= 22 ? Math.max(12, x) : 22 + 6 * (1 - Math.exp(-(x - 22) / 6)); }
+  function extract(s, cal) {
+    cal = cal || activeCal();
+    var e = rawExtract(s, cal);
+    var pe = peCap(20 * e.raw / RAW0 * cal.pe);
+    var hotBev = e.W - cal.ret * s.dose;
+    // 서버 얼음: 떨어지는 커피를 (물 온도 - 10°C)로 보고 녹일 수 있는 얼음 양 계산
+    var ice = s.iceG || 0, melted = 0, serverT = null;
+    if (ice > 0) {
+      // 0°C 기준 열량: 서버로 떨어지는 커피(드립 출구 온도 ≈ 물 온도 − 15°C)가 0°C까지 식으며 내놓는 열
+      // 얼음(0°C) 융해 334 J/g를 먼저 채우고, 남은 열로 전체(커피 + 녹은 물)를 0°C에서 데운다
+      var heat = hotBev * 4.18 * (s.temp - 15);
+      melted = Math.min(ice, heat / 334);
+      serverT = melted < ice ? 0 : (heat - ice * 334) / ((hotBev + ice) * 4.18);
+    }
+    var bev = hotBev + melted + (s.bypass || 0);
+    // 원두가 머금는 물(원두 무게의 약 2배)보다 붓는 물이 적거나 비슷하면 음료량을 추정할 수 없음
+    var invalid = hotBev < 20;
+    var tds = invalid ? NaN : pe * s.dose / bev;
+    return { invalid: invalid, pe: pe, tds: tds, time: e.time, W: e.W, bev: bev, hotBev: hotBev, melted: melted, serverT: serverT,
+      lastPour: e.lastPour, reff: (e.W + ice + (s.bypass || 0)) / s.dose,
+      reffLine: (e.W + melted + (s.bypass || 0)) / s.dose, spread: s.mode === "hand" ? 0.8 : 0.3 };
+  }
+
+  /* ---------- 2단계: 수율·농도 → 맛 ---------- */
+  function taste(s, ex) {
+    var x = (ex.pe - 20) / 4, y = (ex.tds - 1.25) / 0.2, r = s.roast / 100;
+    var d = DRIPPERS[s.dripper], f = FILTERS[s.filter];
+    var fines = Math.max(0, (550 - s.grind) / 120);
+    var agitX = s.mode === "hand" ? s.agit - 1 : (s.pattern === "center" ? 0.5 : 0);
+    // y: 농도(1.25% 기준), x: 수율(20% 기준). 농도 1.10% 아래(묽은 구간)는 별도 처리
+    var yS = Math.max(y, -0.75), thin = Math.min(0, y + 0.75);
+    var t = {
+      // 단맛: 농도가 낮을수록↑ (Frost 외 2020, Batali 분획 실험). 수율 효과는 종합 차트 경향으로 약하게.
+      //       단, 1.10% 아래로 묽어지면 밍밍해져 오히려 떨어지게 함(교육용 가정)
+      sweet: 6.2 - 0.9 * yS + 1.2 * thin - 0.4 * x,
+      // 신맛(시트러스·베리 포함): 농도↑, 수율↓ (Batali 외 2020)
+      sour: 5.0 + 0.9 * y - 1.5 * x + 2.0 * (0.5 - r) + 1.0 * Math.max(0, -x - 0.5),
+      // 과일감: 시트러스·베리(농도↑)와 과일향(농도↓) 결과가 엇갈려 농도 영향 없음, 수율↑이면 감소
+      fruity: 5.0 - 0.9 * x + 2.4 * (0.5 - r) + 0.8 * thin,
+      // 쓴맛: 농도만 따름, 수율과 유의한 관계 없음 (Batali 외 2020)
+      bitter: 3.2 + 1.3 * y + 2.4 * r,
+      // 떫은맛: 농도만 따름(연구). 미분·교반 영향은 현장 경험
+      astr: 2.6 + 0.9 * y + 0.6 * fines + 0.3 * agitX,
+      // 볶은 향·재 같은 향: 농도·수율 모두↑, 수율은 일정 수준 이상에서 효과 작음 (Batali 외 2020)
+      roasty: 2.2 + 0.8 * y + 0.8 * clamp(x + 1, 0, 1.5) + 3.5 * r,
+      // 바디(점성): 농도↑ (Batali 외 2020)
+      body: 4.8 + 1.4 * y + 0.8 * r + f.body,
+      // 클린함: 모델 자체 지표(가정). 고무·흙 향은 농도↑(연구), 고수율·미분·교반은 현장 경험
+      clean: 6.5 - 0.3 * Math.max(0, y) - 0.4 * Math.max(0, x - 0.3) - 0.5 * fines - 0.3 * agitX + d.clean + f.clean - (s.mode === "hand" ? 0.2 : 0)
+    };
+    // 가공 방식: 출발점 이동 + 수율과의 상호작용
+    var P = PROCESSES[s.process];
+    for (var pk in P.off) t[pk] += P.off[pk];
+    if (s.process === "washed") t.sour += 0.4 * Math.max(0, -x - 0.5);   // 과소추출 시 산미가 더 날카로움(현장 경험)
+    // 발효 향: 농도가 높을수록 커짐(Batali 외 2020의 'fermented' 속성 방향) → 클린함 감소
+    if (s.process === "natural") t.clean -= 0.3 * Math.max(0, y + 0.5);
+    if (s.anaer) {
+      for (var ak in ANAER.off) t[ak] += ANAER.off[ak];
+      t.clean -= 0.8 * Math.max(0, y + 0.5);
+    }
+    if (s.water) {
+      var b = Math.min(s.kh * 1.22 / 300, 1.3), b0 = 40 * 1.22 / 300;
+      var keep = (1 - Math.min(0.88, 0.76 * Math.pow(b, 0.8))) / (1 - 0.76 * Math.pow(b0, 0.8));
+      t.sour *= keep; t.fruity *= keep;
+      t.bitter += 2.5 * (Math.pow(b, 0.9) - Math.pow(b0, 0.9));
+      t.clean -= 1.5 * (b - b0) + 4 * Math.pow(Math.min(s.cl / 0.3, 1), 0.7);
+      // 총경도(GH)는 맛 점수에 넣지 않음: 통제된 관능 실험(코펜하겐 대학)에서 칼슘·마그네슘만 바꿨을 때 뚜렷한 차이가 없었음.
+      // 30 mg/L 미만이 얇다는 보고(Seven Miles·UNSW)와 고경도 스케일은 진단 칸의 참고 안내로만 표시
+    }
+    for (var k in t) t[k] = clamp(t[k], 0, 10);
+    return t;
+  }
+
+  /* ---------- UI 헬퍼 ---------- */
+  var SLIDERS = {};
+  function slider(boxId, o) {
+    var box = document.getElementById(boxId);
+    var bandHtml = "";
+    if (o.band) {
+      var lo = (o.band[0] - o.min) / (o.max - o.min) * 100, hi = (o.band[1] - o.min) / (o.max - o.min) * 100;
+      // 손잡이 중심이 움직이는 구간(양 끝에서 손잡이 반지름만큼 안쪽)에 맞춰 권장 범위를 그림
+      bandHtml = '<div class="band" style="left:calc(var(--tw) / 2 + (100% - var(--tw)) * ' + (lo / 100).toFixed(4) +
+        '); width:calc((100% - var(--tw)) * ' + (Math.max(hi - lo, 1.5) / 100).toFixed(4) + ')"></div>';
+    }
+    box.className = "ctrl";
+    box.innerHTML =
+      '<div class="ctrl-head"><label for="in-' + o.key + '">' + o.label + '</label><span class="valbox">' +
+      '<button type="button" class="step" data-d="-1" aria-label="' + o.label + ' 줄이기">−</button>' +
+      '<span class="ctrl-val" id="val-' + o.key + '"></span>' +
+      '<button type="button" class="step" data-d="1" aria-label="' + o.label + ' 늘리기">+</button></span></div>' +
+      '<div class="track"><div class="rail"></div>' + bandHtml +
+      '<input type="range" id="in-' + o.key + '" min="' + o.min + '" max="' + o.max + '" step="' + o.step + '"></div>' +
+      (o.ends ? '<div class="ends"><span>' + o.ends[0] + '</span><span>' + o.ends[1] + '</span></div>' : "") +
+      (o.hint ? '<div class="ctrl-hint">' + o.hint + '</div>' : "");
+    var input = box.querySelector("input");
+    input.addEventListener("input", function () {
+      var v = parseFloat(input.value);
+      state[o.key] = o.set ? o.set(v) : v; render();
+    });
+    var dec = (String(o.step).split(".")[1] || "").length;
+    box.querySelectorAll(".step").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = clamp(parseFloat(input.value) + parseInt(b.dataset.d, 10) * o.step, o.min, o.max);
+        input.value = (Math.round(v / o.step) * o.step).toFixed(dec);
+        input.dispatchEvent(new Event("input"));
+      });
+    });
+    SLIDERS[o.key] = o;
+  }
+  function seg(id, key, parse) {
+    var el = document.getElementById(id);
+    el.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { state[key] = parse ? parse(b.dataset.v) : b.dataset.v; render(); });
+    });
+  }
+
+  slider("sl-roast", { key: "roast", label: "로스팅 정도", min: 0, max: 100, step: 1, ends: ["라이트", "미디엄 다크"],
+    fmt: function (v) { return roastName(v); } });
+  function buildGrind() {
+    var G = GRINDERS[state.grinder];
+    slider("sl-grind", { key: "grind", label: state.grinder === "um" ? "분쇄도 (µm)" : "분쇄도 (" + G.name + " " + G.unit + ")", min: G.min, max: G.max, step: G.step, band: G.band, ends: ["가늘게", "굵게"],
+      get: function (um) { return G.fromUm(um); },
+      set: function (v) { return G.toUm(v); },
+      fmt: function (v) { var um = Math.round(G.toUm(v)); return (state.grinder === "um" ? "" : G.show(v) + " " + G.unit + " · ") + grindName(um) + "<small>" + (state.grinder === "um" ? "" : "약 ") + um + " µm</small>"; },
+      hint: state.grinder === "um"
+        ? "200~1300 µm 사이에서 고를 수 있어요. 슬라이더·−/+는 5 µm씩, 아래 칸에 숫자를 넣으면 1 µm 단위로 맞춰요. 핸드드립은 보통 550~850 µm 안팎이고, 양 끝은 교육용으로 극단을 보여주는 범위예요."
+        : "다이얼·클릭과 µm 환산은 공개 자료 기준 근사값입니다. 그라인더를 바꿨을 때 나오는 값은 '같은 분쇄'가 아니라 '환산상 시작점'이에요. 영점·날 상태·입도 분포가 달라 매장에서 다시 맞춰야 합니다." });
+    if (state.grinder === "um") {   // µm 숫자 직접 입력
+      var row = document.createElement("div");
+      row.className = "win-row um-row";
+      row.innerHTML = '<label for="um-in">µm 직접 입력</label><input type="number" id="um-in" min="' + G.min + '" max="' + G.max + '" step="1" inputmode="numeric"> µm';
+      document.getElementById("sl-grind").appendChild(row);
+      var umIn = row.querySelector("input");
+      umIn.addEventListener("change", function () {
+        var v = Math.round(parseFloat(umIn.value));
+        if (isFinite(v)) state.grind = clamp(v, G.min, G.max);
+        render();
+        umIn.value = Math.round(state.grind);   // 범위를 벗어난 값은 200·1300으로 맞춰 보여줌
+      });
+    }
+  }
+  buildGrind();
+  slider("sl-temp", { key: "temp", label: "물 온도", min: 85, max: 98, step: 0.5, band: [90, 96],
+    fmt: function (v) { return v.toFixed(1) + "<small>°C</small>"; } });
+  function buildRatio() {
+    var ice = serve === "ice";
+    slider("sl-dose", { key: "dose", label: "원두량", min: 12, max: 26, step: 0.5, band: ice ? [18, 22] : [15, 18],
+      fmt: function (v) { return v + "<small>g</small>"; } });
+    var box = document.getElementById("sl-ice");
+    if (ice) {
+      box.hidden = false;
+      slider("sl-ice", { key: "iceG", label: "서버 얼음 양", min: 40, max: 200, step: 10, band: [80, 130],
+        fmt: function (v) { return v + "<small>g</small>"; }, hint: "추출 전에 서버에 넣는 얼음입니다. 서빙 컵의 얼음은 별도입니다." });
+    } else { box.hidden = true; box.innerHTML = ""; delete SLIDERS.iceG; }
+    slider("sl-bypass", { key: "bypass", label: "추출 후 더하는 물 (바이패스)", min: 0, max: 100, step: 5,
+      fmt: function (v) { return v + "<small>g</small>"; }, hint: "드리퍼를 거치지 않고 완성 커피에 더하는 물입니다. 수율은 그대로, 농도만 낮춥니다." });
+  }
+  buildRatio();
+  /* ---------- 붓기 표: 차수마다 물 양과 시간(차수 간 간격 또는 시작 시각) ---------- */
+  var PT = document.getElementById("ptable");
+  var TMODE = LS.get("tmode") === "abs" ? "abs" : "gap";
+  function parseTime(str) {   // 분:초. 숫자만 3자리 이상이면 뒤 두 자리를 초로(130 → 1:30)
+    str = String(str).trim();
+    var m = str.match(/^(\d+)\s*[:.]\s*(\d{0,2})$/);
+    if (m) return parseInt(m[1], 10) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
+    var d = str.replace(/\D/g, "");
+    if (!d) return NaN;
+    if (d.length >= 3 && parseInt(d.slice(-2), 10) < 60) return parseInt(d.slice(0, -2), 10) * 60 + parseInt(d.slice(-2), 10);
+    return parseInt(d, 10);
+  }
+  function parseGap(str) {    // 초. 1:10처럼 쓰면 분:초
+    str = String(str).trim();
+    var m = str.match(/^(\d+)\s*[:.]\s*(\d{0,2})$/);
+    if (m) return parseInt(m[1], 10) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
+    var d = str.replace(/\D/g, "");
+    return d ? parseInt(d, 10) : NaN;
+  }
+  function gapOf(L, i) { return L[i].t - (i ? L[i - 1].t : 0); }
+  function setList(L) { state.pourList = normTimes(L); render(); }
+  function setPour(i, w, t) {
+    setList(state.pourList.map(function (p, j) { return j === i ? { w: w === null ? p.w : w, t: t === null ? p.t : t } : p; }));
+  }
+  // 간격 방식: i차 간격을 바꾸면 i차부터 뒤 차수가 함께 밀리거나 당겨짐(뒤 차수끼리의 간격은 그대로)
+  function setGap(i, g) {
+    var L = state.pourList, d = clamp(g, 5, 300) - gapOf(L, i);
+    setList(L.map(function (p, j) { return j >= i ? { w: p.w, t: p.t + d } : p; }));
+  }
+  function setTimeVal(i, v) { if (TMODE === "gap") setGap(i, v); else setPour(i, null, clamp(v, 5, 600)); }
+  function stepTime(i, d) {
+    var L = state.pourList;
+    if (TMODE === "gap") setGap(i, snap(gapOf(L, i), d)); else setPour(i, null, clamp(snap(L[i].t, d), 5, 600));
+  }
+  function evenList(n, M, t0, gap) {
+    M = Math.round(M);
+    var L = [], base = Math.floor(M / n), rem = M - base * n;
+    for (var i = 0; i < n; i++) L.push({ w: base + (i >= n - rem ? 1 : 0), t: Math.round(t0 + i * gap) });
+    return L;
+  }
+  function setCount(n) {
+    var L = state.pourList, n0 = L.length;
+    n = clamp(n, 1, 8); if (n === n0) return;
+    if (document.getElementById("lock-total").checked) { setList(evenList(n, mainW(state), L[0].t, avgGap(state))); return; }
+    if (n < n0) { setList(L.slice(0, n)); return; }
+    var add = L.slice();
+    while (add.length < n) {   // 마지막 차수의 양·간격을 이어 붙임
+      var a = add[add.length - 1], g = add.length > 1 ? a.t - add[add.length - 2].t : 30;
+      add.push({ w: a.w, t: a.t + g });
+    }
+    setList(add);
+  }
+  function snap(v, d) { return d > 0 ? Math.floor(v / 5) * 5 + 5 : Math.ceil(v / 5) * 5 - 5; }
+  function stepBtn(i, f, d, label) {
+    return '<button type="button" class="step" data-i="' + i + '" data-f="' + f + '" data-d="' + d + '" aria-label="' + label + '">' + (d > 0 ? "+" : "−") + '</button>';
+  }
+  function ptRow(i, name) {
+    var gap = TMODE === "gap";
+    var wCell = '<div class="pcell" role="cell">' + stepBtn(i, "w", -1, name + " 물 양 5g 줄이기") +
+      '<input type="number" inputmode="numeric" min="5" max="200" step="1" data-i="' + i + '" data-f="w" aria-label="' + name + ' 물 양 (그램)">' +
+      stepBtn(i, "w", 1, name + " 물 양 5g 늘리기") + '</div>';
+    var tCell = i < 0 ? '<div class="pcell" role="cell"><span class="fixed">' + (gap ? "0:00 시작" : "0:00") + '</span></div>'
+      : '<div class="pcell" role="cell">' + stepBtn(i, "t", -1, name + (gap ? " 간격 5초 줄이기" : " 시작 5초 앞당기기")) +
+        '<input type="text" inputmode="' + (gap ? "numeric" : "decimal") + '" autocomplete="off" spellcheck="false" data-i="' + i + '" data-f="t" aria-label="' + name +
+        (gap ? (i ? " 간격, 앞 차수 시작부터 초" : " 간격, 뜸 시작부터 초(뜸 시간)") : " 시작 시각 (분:초)") + '">' +
+        stepBtn(i, "t", 1, name + (gap ? " 간격 5초 늘리기" : " 시작 5초 늦추기")) + '</div>';
+    return '<div class="prow' + (i < 0 ? " bloom" : "") + '" role="row"><div class="lab" role="rowheader"><b>' + name + '</b><small data-sub="' + i + '"></small></div>' + wCell + tCell + '</div>';
+  }
+  function buildPT() {
+    var h = '<div class="prow phead" role="row"><span role="columnheader">차수</span><span role="columnheader">물 양 (g)</span><span role="columnheader">' +
+      (TMODE === "gap" ? "간격 (초)" : "시작 시각") + '</span></div>' + ptRow(-1, "뜸");
+    for (var i = 0; i < state.pourList.length; i++) h += ptRow(i, (i + 1) + "차");
+    PT.innerHTML = h; PT.dataset.n = state.pourList.length; PT.dataset.mode = TMODE;
+    document.getElementById("pt-hint").textContent = TMODE === "gap"
+      ? "간격은 앞 차수를 붓기 시작한 때부터 이번 차수를 붓기 시작할 때까지예요(1차 간격 = 뜸 시간). 한 차수의 간격을 바꾸면 뒤 차수도 함께 밀려요. 노즐이 하나라 앞 차수를 다 붓기 전이면 그만큼 늦게 시작해요(초당 5g)."
+      : "시작 시각은 뜸을 붓기 시작한 순간(0:00)부터 잰 시간이에요. 숫자만 입력해도 돼요(예: 130 → 1:30, 45 → 0:45). 노즐이 하나라 앞 차수를 다 붓기 전이면 그만큼 늦게 시작해요(초당 5g).";
+  }
+  function syncPT() {
+    var L = state.pourList;
+    if (+PT.dataset.n !== L.length || PT.dataset.mode !== TMODE || !PT.firstChild) buildPT();
+    document.querySelectorAll("#seg-tmode button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === TMODE)); });
+    var sch = pourSchedule(state);
+    PT.querySelectorAll("input").forEach(function (inp) {
+      var i = +inp.dataset.i, late = i >= 0 && sch[i + 1][2] > 0.5;
+      inp.classList.toggle("late", late);
+      if (inp === document.activeElement && inp.dataset.dirty) return;   // 입력 중인 칸은 건드리지 않음
+      inp.value = inp.dataset.f === "w" ? (i < 0 ? state.bloomW : fmtG(L[i].w)) : (TMODE === "gap" ? String(Math.round(gapOf(L, i))) : mmss(L[i].t));
+    });
+    PT.querySelectorAll("[data-sub]").forEach(function (sm) {
+      var i = +sm.dataset.sub;
+      if (i < 0) { sm.textContent = "원두 ×" + (state.bloomW / state.dose).toFixed(1); sm.className = ""; sm.title = ""; return; }
+      var late = sch[i + 1][2] > 0.5;
+      sm.textContent = late ? "⚠ " + mmss(sch[i + 1][0]) : TMODE === "gap" ? mmss(L[i].t) + " 시작" : (i ? "+" : "뜸 +") + Math.round(gapOf(L, i)) + "초";
+      sm.className = late ? "late" : "";
+      sm.title = late ? "앞 차수를 붓는 중이라 실제로는 " + mmss(sch[i + 1][0]) + "에 시작해요" : "";
+    });
+    document.getElementById("val-pours").innerHTML = L.length + "<small>차</small>";
+    document.getElementById("pours-dec").disabled = L.length <= 1;
+    document.getElementById("pours-inc").disabled = L.length >= 8;
+  }
+  document.querySelectorAll("#seg-tmode button").forEach(function (b) {
+    b.addEventListener("click", function () { TMODE = b.dataset.v; LS.set("tmode", TMODE); render(); });
+  });
+  PT.addEventListener("click", function (e) {
+    var b = e.target.closest(".step"); if (!b) return;
+    var i = +b.dataset.i, d = +b.dataset.d;
+    if (b.dataset.f === "w") {
+      if (i < 0) { state.bloomW = clamp(snap(state.bloomW, d), 10, 100); render(); }
+      else setPour(i, clamp(snap(state.pourList[i].w, d), 5, 200), null);
+    } else stepTime(i, d);
+  });
+  PT.addEventListener("input", function (e) { if (e.target.dataset.f) e.target.dataset.dirty = "1"; });
+  PT.addEventListener("change", function (e) {
+    var inp = e.target; if (!inp.dataset.f) return;
+    delete inp.dataset.dirty;
+    var i = +inp.dataset.i;
+    if (inp.dataset.f === "w") {
+      var v = Math.round(parseFloat(inp.value));
+      if (!isFinite(v)) { render(); return; }
+      if (i < 0) { state.bloomW = clamp(v, 10, 100); render(); } else setPour(i, clamp(v, 5, 200), null);
+    } else {
+      var t = TMODE === "gap" ? parseGap(inp.value) : parseTime(inp.value);
+      if (!isFinite(t)) { render(); return; }
+      setTimeVal(i, t);
+    }
+  });
+  PT.addEventListener("keydown", function (e) {   // 시간 칸: 위·아래 화살표로 5초씩
+    var inp = e.target, d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (inp.dataset.f !== "t" || !d) return;
+    e.preventDefault(); delete inp.dataset.dirty;
+    stepTime(+inp.dataset.i, d);
+  });
+  document.getElementById("pours-dec").addEventListener("click", function () { setCount(state.pourList.length - 1); });
+  document.getElementById("pours-inc").addEventListener("click", function () { setCount(state.pourList.length + 1); });
+  document.getElementById("btn-even").addEventListener("click", function () {
+    var L = state.pourList; setList(evenList(L.length, mainW(state), L[0].t, Math.round(avgGap(state) / 5) * 5 || 30)); flash("ptable");
+  });
+  slider("sl-kh", { key: "kh", label: "알칼리도 (KH)", min: 0, max: 250, step: 5, band: [40, 75],
+    fmt: function (v) { return v + "<small>mg/L as CaCO₃</small>"; } });
+  slider("sl-gh", { key: "gh", label: "총경도 (GH)", min: 0, max: 250, step: 5, band: [50, 85],
+    fmt: function (v) { return v + "<small>mg/L as CaCO₃</small>"; } });
+  slider("sl-cl", { key: "cl", label: "잔류염소", min: 0, max: 0.6, step: 0.05,
+    fmt: function (v) { return v.toFixed(2) + "<small>mg/L</small>"; } });
+
+  seg("seg-mode", "mode");
+  seg("seg-process", "process");
+  document.querySelectorAll("#seg-process button").forEach(function (b) {
+    b.addEventListener("click", function () { state.winLo = null; state.winHi = null; render(); });
+  });
+  document.getElementById("anaer-on").addEventListener("change", function (e) { state.anaer = e.target.checked; if (inv.on) solve(); render(); });
+  ["win-lo", "win-hi"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", function () {
+      var lo = parseFloat(document.getElementById("win-lo").value), hi = parseFloat(document.getElementById("win-hi").value);
+      if (isFinite(lo) && isFinite(hi) && lo < hi) { state.winLo = clamp(lo, 14, 26); state.winHi = clamp(hi, 14, 26); }
+      render();
+    });
+  });
+  document.getElementById("win-reset").addEventListener("click", function () { state.winLo = null; state.winHi = null; render(); });
+  document.querySelectorAll("#seg-serve button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (b.dataset.v === serve) return;
+      var grinder = state.grinder;
+      serve = b.dataset.v;
+      inv.on = false; inv.target = null;
+      state = states[serve]; baseline = baselines[serve];
+      state.grinder = grinder;
+      var G = GRINDERS[grinder];
+      state.grind = G.toUm(clamp(G.fromUm(state.grind), G.min, G.max));
+      buildGrind(); buildRatio(); render(); flash("summary");
+    });
+  });
+  document.querySelectorAll("#seg-grinder button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.grinder = b.dataset.v;
+      var G = GRINDERS[state.grinder];
+      state.grind = G.toUm(clamp(G.fromUm(state.grind), G.min, G.max));
+      buildGrind(); render();
+    });
+  });
+  seg("seg-dripper", "dripper");
+  seg("seg-filter", "filter");
+  document.getElementById("in-roast").addEventListener("input", function () { if (inv.on) { solve(); render(); } });
+  document.querySelectorAll("#seg-process button").forEach(function (b) {
+    b.addEventListener("click", function () { if (inv.on) { solve(); render(); } });
+  });
+  ["seg-dripper", "seg-filter"].forEach(function (id) {
+    document.querySelectorAll("#" + id + " button").forEach(function (b) {
+      b.addEventListener("click", function () { if (inv.on) { solve(); render(); } });
+    });
+  });
+  seg("seg-agit", "agit", function (v) { return parseInt(v, 10); });
+  seg("seg-pattern", "pattern");
+  document.getElementById("water-on").addEventListener("change", function (e) { state.water = e.target.checked; render(); });
+  document.getElementById("btn-setbase").addEventListener("click", function () {
+    if (extract(state).invalid) return;
+    baseline = Object.assign({}, state); baselines[serve] = baseline; flash("summary"); render();
+  });
+  document.getElementById("btn-reset").addEventListener("click", function () {
+    state = Object.assign({}, baseline); states[serve] = state; buildGrind(); buildRatio(); render();
+  });
+
+  function flash(id) {
+    var el = document.getElementById(id);
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  }
+
+  /* ---------- 차트: 브루잉 컨트롤 차트 ---------- */
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  var bcc = document.getElementById("bcc");
+  var PX0 = 56, PX1 = 470, PY0 = 30, PY1 = 370;
+  var PE_MIN = 14, PE_MAX = 26, TDS_MIN = 0.9, TDS_MAX = 1.8;
+  function bx(pe) { return PX0 + (pe - PE_MIN) / (PE_MAX - PE_MIN) * (PX1 - PX0); }
+  function by(t) { return PY1 - (t - TDS_MIN) / (TDS_MAX - TDS_MIN) * (PY1 - PY0); }
+  (function drawBcc() {
+    var g = el("g", {}, bcc);
+    var defs = el("defs", {}, bcc);
+    var cp = el("clipPath", { id: "plot-clip" }, defs);
+    el("rect", { x: PX0, y: PY0, width: PX1 - PX0, height: PY1 - PY0 }, cp);
+    for (var p = 14; p <= 26; p += 2) {
+      el("line", { x1: bx(p), x2: bx(p), y1: PY0, y2: PY1, stroke: "var(--line)", "stroke-width": 0.8 }, g);
+      el("text", { x: bx(p), y: PY1 + 18, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)" }, g, p + "%");
+    }
+    for (var t = 0.9; t <= 1.801; t += 0.1) {
+      el("line", { x1: PX0, x2: PX1, y1: by(t), y2: by(t), stroke: "var(--line)", "stroke-width": 0.8 }, g);
+      el("text", { x: PX0 - 8, y: by(t) + 4, "text-anchor": "end", "font-size": 12, fill: "var(--muted)" }, g, t.toFixed(1));
+    }
+    el("text", { x: (PX0 + PX1) / 2, y: 410, "text-anchor": "middle", "font-size": 12.5, fill: "var(--ink)" }, g, "추출 수율 PE (%)");
+    var yl = el("text", { x: 16, y: (PY0 + PY1) / 2, "text-anchor": "middle", "font-size": 12.5, fill: "var(--ink)", transform: "rotate(-90 16 " + (PY0 + PY1) / 2 + ")" }, g, "농도 TDS (%)");
+    // SCA 골드컵 박스
+    el("rect", { x: bx(18), y: by(1.35), width: bx(22) - bx(18), height: by(1.15) - by(1.35), fill: "var(--good-soft)", stroke: "var(--good)", "stroke-width": 1, "stroke-dasharray": "4 3" }, g);
+    el("text", { x: bx(20), y: by(1.15) - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--good)" }, g, "SCA 골드컵 범위");
+    // 연구 기반 영역 라벨
+    el("text", { x: PX0 + 8, y: PY0 + 16, "font-size": 11.5, fill: "var(--muted)", class: "zl" }, g, "진하고 신맛·베리");
+    el("text", { x: PX1 - 8, y: PY0 + 16, "text-anchor": "end", "font-size": 11.5, fill: "var(--muted)", class: "zl" }, g, "진하고 볶은 향·재 향");
+    el("text", { x: PX0 + 8, y: PY1 - 8, "font-size": 11.5, fill: "var(--muted)", class: "zl" }, g, "연하고 단맛·과일감");
+    el("text", { x: PX1 - 8, y: PY1 - 8, "text-anchor": "end", "font-size": 11.5, fill: "var(--muted)", class: "zl" }, g, "연하고 차 같은 맛");
+  })();
+  var ratioG = el("g", { "clip-path": "url(#plot-clip)" }, bcc);
+  bcc.querySelectorAll("text.zl").forEach(function (t) { bcc.appendChild(t); });
+  var ratioLabels = el("g", {}, bcc);
+  var procBand = el("rect", { y: PY0, height: PY1 - PY0, fill: "var(--accent)", opacity: 0.08 }, bcc);
+  var procLabel = el("text", { y: PY1 - 38, "text-anchor": "middle", "font-size": 11, fill: "var(--accent)", "class": "zl" }, bcc);
+  ratioG.parentNode.insertBefore(procBand, ratioG);
+  var recG = el("g", {}, bcc);
+  var basePt = el("circle", { r: 6, fill: "var(--surface)", stroke: "var(--base)", "stroke-width": 2.5 }, bcc);
+  var spreadLine = el("line", { stroke: "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", opacity: 0.45 }, bcc);
+  var curPt = el("circle", { r: 7, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2 }, bcc);
+  var measLine = el("line", { stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "4 3", opacity: 0.7 }, bcc);
+  var measPt = el("path", { fill: "var(--ink)", stroke: "var(--surface)", "stroke-width": 1.5 }, bcc);
+  measPt.style.display = "none"; measLine.style.display = "none";
+  ["m-tds", "m-bev", "m-time"].forEach(function (id) { document.getElementById(id).addEventListener("input", function () { document.getElementById("m-saved").hidden = true; render(); }); });
+  var curLabel = el("text", { "font-size": 12, "font-weight": 600, fill: "var(--ink)", class: "zl" }, bcc);
+
+  function drawRatioLines(sel) {
+    ratioG.innerHTML = ""; ratioLabels.innerHTML = "";
+    var list = [14, 15, 16, 17, 18, 19, 20];
+    if (!list.some(function (R) { return Math.abs(R - sel) < 0.01; })) list.push(Math.round(sel * 10) / 10);
+    list.forEach(function (R) {
+      // TDS = PE / (R - 2)  (원두 1g당 2g 흡수 가정)
+      var t1 = PE_MIN / (R - 2), t2 = PE_MAX / (R - 2);
+      var active = Math.abs(R - sel) < 0.01;
+      el("line", { x1: bx(PE_MIN), y1: by(t1), x2: bx(PE_MAX), y2: by(t2), stroke: active ? "var(--accent)" : "var(--base)", "stroke-width": active ? 1.5 : 0.9, "stroke-dasharray": active ? "" : "2 4", opacity: active ? 0.7 : 0.8 }, ratioG);
+      var ly = by(t2), lab = { "font-size": 11, fill: active ? "var(--accent)" : "var(--muted)", "font-weight": active ? 600 : 400 };
+      if (ly >= PY0) { lab.x = PX1 + 6; lab.y = ly + 4; }
+      else { lab.x = bx(TDS_MAX * (R - 2)); lab.y = PY0 - 6; lab["text-anchor"] = "middle"; }
+      if (!active && Math.abs(R - sel) < 0.75) return; // 현재 비율 라벨과 겹치는 이웃 라벨 생략
+      el("text", lab, ratioLabels, (serve === "ice" && active ? "총 1:" : "1:") + (R % 1 ? R.toFixed(1) : R));
+    });
+  }
+
+  /* ---------- 차트: 레이더 ---------- */
+  var radar = document.getElementById("radar");
+  var CX = 230, CY = 205, RR = 140;
+  function rpt(i, v) {
+    var a = -Math.PI / 2 + i * 2 * Math.PI / ATTRS.length, r = RR * v / 10;
+    return [CX + r * Math.cos(a), CY + r * Math.sin(a)];
+  }
+  (function drawRadar() {
+    var g = el("g", {}, radar);
+    [2, 4, 6, 8, 10].forEach(function (lv) {
+      el("polygon", { points: ATTRS.map(function (_, i) { return rpt(i, lv).join(","); }).join(" "), fill: "none", stroke: "var(--line)", "stroke-width": lv === 10 ? 1.2 : 0.8 }, g);
+    });
+    ATTRS.forEach(function (a, i) {
+      var p = rpt(i, 10);
+      el("line", { x1: CX, y1: CY, x2: p[0], y2: p[1], stroke: "var(--line)", "stroke-width": 0.8 }, g);
+      var lp = rpt(i, 11.7);
+      var anchor = Math.abs(lp[0] - CX) < 8 ? "middle" : (lp[0] > CX ? "start" : "end");
+      el("text", { x: lp[0], y: lp[1] + 5, "text-anchor": anchor, "font-size": 14, "font-weight": 600, fill: "var(--ink)" }, g, a[1]);
+    });
+    el("text", { x: CX + 5, y: rpt(0, 5)[1] + 4, "font-size": 11, fill: "var(--muted)" }, g, "5");
+    el("text", { x: CX + 5, y: rpt(0, 10)[1] + 4, "font-size": 11, fill: "var(--muted)" }, g, "10");
+  })();
+  var rBase = el("polygon", { fill: "none", stroke: "var(--base)", "stroke-width": 2, "stroke-dasharray": "5 4" }, radar);
+  var rCur = el("polygon", { fill: "var(--accent-soft)", stroke: "var(--accent)", "stroke-width": 2.5, "stroke-linejoin": "round" }, radar);
+  var rDots = ATTRS.map(function () { return el("circle", { r: 4, fill: "var(--accent)" }, radar); });
+
+  /* ---------- 맛 그래프 → 레시피 역추적 ---------- */
+  var INV_VARS = [
+    { k: "grind", n: "분쇄도", on: true }, { k: "temp", n: "물 온도", on: true },
+    { k: "pourW", n: "본 붓기 양", on: true }, { k: "bypass", n: "추출 후 물", on: true },
+    { k: "dose", n: "원두량", on: false }, { k: "interval", n: "붓기 간격", on: false }
+  ];
+  var inv = { on: false, target: null, touched: {}, start: null };
+  var rTarget = el("polygon", { fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "6 4" }, radar);
+  rTarget.style.display = "none";
+  var handles = ATTRS.map(function (a, i) {
+    var h = el("circle", { r: 11, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 3, "class": "handle", tabindex: 0, role: "slider",
+      "aria-label": a[1] + " 목표", "aria-valuemin": 0, "aria-valuemax": 10 }, radar);
+    h.style.display = "none";
+    var drag = false;
+    h.addEventListener("pointerdown", function (e) { if (!inv.on) return; drag = true; h.setPointerCapture(e.pointerId); e.preventDefault(); });
+    h.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var pt = radar.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      var p = pt.matrixTransform(radar.getScreenCTM().inverse());
+      var ang = -Math.PI / 2 + i * 2 * Math.PI / ATTRS.length;
+      setTarget(i, ((p.x - CX) * Math.cos(ang) + (p.y - CY) * Math.sin(ang)) / RR * 10);
+    });
+    function end() { drag = false; }
+    h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+    h.addEventListener("keydown", function (e) {
+      var d = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5 }[e.key];
+      if (d === undefined || !inv.on) return;
+      e.preventDefault(); setTarget(i, inv.target[a[0]] + d);
+    });
+    return h;
+  });
+  var solvePending = false;
+  function setTarget(i, v) {
+    var k = ATTRS[i][0];
+    inv.target[k] = Math.round(clamp(v, 0, 10) * 10) / 10;
+    inv.touched[k] = true;
+    if (!solvePending) { solvePending = true; requestAnimationFrame(function () { solvePending = false; solve(); render(); }); }
+  }
+  function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  // pourW = 본 붓기 차수 평균 양(차수별 비율 유지하며 늘이고 줄임), interval = 본 붓기 평균 간격(뜸 시간은 그대로)
+  function getV(s, k) { return k === "pourW" ? mainW(s) / s.pourList.length : k === "interval" ? avgGap(s) : s[k]; }
+  function setV(s, k, v) {
+    if (k === "pourW") {
+      var f = v / (mainW(s) / s.pourList.length);
+      s.pourList = s.pourList.map(function (p) { return { w: p.w * f, t: p.t }; });
+    } else if (k === "interval") {
+      var L = s.pourList; if (L.length < 2) return;
+      var f2 = v / avgGap(s), t0 = L[0].t;
+      s.pourList = L.map(function (p) { return { w: p.w, t: t0 + (p.t - t0) * f2 }; });
+    } else s[k] = v;
+  }
+  function bounds() {
+    var G = GRINDERS[state.grinder], ice = serve === "ice", nf = 3 / state.pourList.length;
+    return {
+      grind: [G.toUm(G.min), G.toUm(G.max)], temp: [85, 98], pourW: ice ? [30 * nf, 90 * nf] : [40 * nf, 110 * nf],
+      bypass: [0, 100], dose: [12, 26], interval: [15, 60]
+    };
+  }
+  function solve() {
+    if (!inv.on || !Object.keys(inv.touched).length) return;
+    var B = bounds(), keys = INV_VARS.filter(function (v) { return v.on && !(v.k === "interval" && state.pourList.length < 2); }).map(function (v) { return v.k; });
+    if (!keys.length) return;
+    var base = inv.start, tgt = inv.target;
+    function cost(s) {
+      var ex = extract(s);
+      if (ex.invalid) return 1e9;
+      var t = taste(s, ex), c = 0;
+      ATTRS.forEach(function (a) { var w = inv.touched[a[0]] ? 1 : 0.15; c += w * Math.pow(t[a[0]] - tgt[a[0]], 2); });
+      keys.forEach(function (k) { c += 1.0 * Math.pow((getV(s, k) - getV(base, k)) / (B[k][1] - B[k][0]), 2); });
+      // 매장에서 쓸 만한 범위(수율 17~23%)를 벗어나면 벌점
+      if (ex.pe < 17) c += 0.5 * Math.pow(17 - ex.pe, 2);
+      if (ex.pe > 23) c += 0.5 * Math.pow(ex.pe - 23, 2);
+      if (ex.time < 120) c += Math.pow((120 - ex.time) / 20, 2);
+      if (ex.time > 240) c += Math.pow((ex.time - 240) / 20, 2);
+      return c;
+    }
+    var rng = mulberry(20261121);
+    var best = Object.assign({}, state), bestC = cost(best);
+    for (var n = 0; n < 300; n++) {
+      var c1 = Object.assign({}, state);
+      keys.forEach(function (k) { setV(c1, k, B[k][0] + rng() * (B[k][1] - B[k][0])); });
+      var cc = cost(c1);
+      if (cc < bestC) { best = c1; bestC = cc; }
+    }
+    var step = {}; keys.forEach(function (k) { step[k] = (B[k][1] - B[k][0]) / 8; });
+    for (var it = 0; it < 40; it++) {
+      var improved = false;
+      keys.forEach(function (k) {
+        [1, -1].forEach(function (dir) {
+          var c2 = Object.assign({}, best);
+          setV(c2, k, clamp(getV(best, k) + dir * step[k], B[k][0], B[k][1]));
+          var cc = cost(c2);
+          if (cc < bestC - 1e-9) { best = c2; bestC = cc; improved = true; }
+        });
+      });
+      if (!improved) keys.forEach(function (k) { step[k] /= 2; });
+    }
+    var G = GRINDERS[state.grinder];
+    best.grind = G.toUm(clamp(G.fromUm(best.grind), G.min, G.max));
+    best.temp = Math.round(best.temp * 2) / 2;
+    best.bypass = Math.round(best.bypass / 5) * 5;
+    best.dose = Math.round(best.dose * 2) / 2;
+    if (keys.indexOf("pourW") >= 0) best.pourList = best.pourList.map(function (p) { return { w: Math.round(p.w), t: p.t }; });
+    if (keys.indexOf("interval") >= 0) best.pourList = normTimes(best.pourList.map(function (p) { return { w: p.w, t: Math.round(p.t / 5) * 5 }; }));
+    keys.forEach(function (k) { if (k === "pourW" || k === "interval") state.pourList = best.pourList; else state[k] = best[k]; });
+  }
+  function invStart() {
+    inv.on = true; inv.start = Object.assign({}, state); inv.touched = {};
+    var t = taste(state, extract(state)); inv.target = {};
+    ATTRS.forEach(function (a) { inv.target[a[0]] = Math.round(t[a[0]] * 10) / 10; });
+  }
+  document.getElementById("inv-toggle").addEventListener("click", function () {
+    if (inv.on) { inv.on = false; inv.target = null; } else invStart();
+    render();
+  });
+  document.getElementById("inv-reset").addEventListener("click", function () {
+    if (!inv.start) return;
+    Object.assign(state, inv.start); invStart(); buildGrind(); render();
+  });
+  var varBox = document.getElementById("inv-vars");
+  INV_VARS.forEach(function (v) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = v.n; b.setAttribute("aria-pressed", String(v.on));
+    b.addEventListener("click", function () { v.on = !v.on; b.setAttribute("aria-pressed", String(v.on)); solve(); render(); });
+    varBox.appendChild(b);
+  });
+  function invRender(ta) {
+    var tg = document.getElementById("inv-toggle");
+    tg.setAttribute("aria-pressed", String(inv.on));
+    tg.textContent = inv.on ? "목표 맛 모드 끄기" : "맛 그래프로 레시피 찾기";
+    document.getElementById("inv-panel").hidden = !inv.on;
+    document.getElementById("inv-reset").hidden = !inv.on;
+    document.getElementById("lg-target").hidden = !inv.on;
+    radar.style.touchAction = inv.on ? "none" : "";
+    var big = window.innerWidth <= 900;
+    rTarget.style.display = inv.on ? "" : "none";
+    handles.forEach(function (h, i) {
+      h.style.display = inv.on ? "" : "none";
+      if (!inv.on) return;
+      var v = inv.target[ATTRS[i][0]], p = rpt(i, v);
+      h.setAttribute("cx", p[0]); h.setAttribute("cy", p[1]); h.setAttribute("r", big ? 17 : 11);
+      h.setAttribute("aria-valuenow", v);
+    });
+    if (!inv.on) return;
+    rTarget.setAttribute("points", ATTRS.map(function (a, i) { return rpt(i, inv.target[a[0]]).join(","); }).join(" "));
+    document.getElementById("inv-gear").innerHTML = "추출 전에 정해진 값(고정): <b>" + procName(state) + " · 로스팅 " + roastName(state.roast) + " · " + DRIPPERS[state.dripper].name + " · " + FILTERS[state.filter].name + "</b><br><span class=\"ctrl-hint\">맛 그래프를 움직여도 가공 방식·로스팅·도구는 바뀌지 않습니다. 직접 바꾸면 그 조건으로 다시 찾습니다.</span>";
+    var msg = document.getElementById("inv-msg");
+    if (!Object.keys(inv.touched).length) { msg.textContent = "꼭짓점을 끌어 원하는 맛을 정해보세요. 예: 신맛을 올리고 쓴맛을 내리기."; return; }
+    var G = GRINDERS[state.grinder], st = inv.start, ch = [];
+    if (Math.abs(st.grind - state.grind) > 1) ch.push("분쇄도 " + G.show(G.fromUm(st.grind)) + " → " + G.show(G.fromUm(state.grind)) + (state.grinder === "um" ? "µm" : " " + G.unit));
+    if (st.temp !== state.temp) ch.push("물 온도 " + st.temp + " → " + state.temp + "°C");
+    if (Math.abs(mainW(st) - mainW(state)) >= 1) ch.push("본 붓기 합계 " + Math.round(mainW(st)) + " → " + Math.round(mainW(state)) + "g(차수별 비율 유지)");
+    if (st.bypass !== state.bypass) ch.push("추출 후 물 " + st.bypass + " → " + state.bypass + "g");
+    if (st.dose !== state.dose) ch.push("원두 " + st.dose + " → " + state.dose + "g");
+    if (state.pourList.length > 1 && Math.abs(avgGap(st) - avgGap(state)) >= 1) ch.push("붓기 간격(평균) " + Math.round(avgGap(st)) + " → " + Math.round(avgGap(state)) + "초");
+    var gaps = [];
+    ATTRS.forEach(function (a) {
+      if (inv.touched[a[0]] && Math.abs(ta[a[0]] - inv.target[a[0]]) > 0.6)
+        gaps.push(a[1] + "(목표 " + inv.target[a[0]].toFixed(1) + ", 도달 " + ta[a[0]].toFixed(1) + ")");
+    });
+    var html = ch.length ? "<b>바뀐 레시피:</b> " + ch.join(", ") + "." : "고른 변수로는 레시피를 바꿀 필요가 없거나, 바꿔도 목표에 더 가까워지지 않습니다.";
+    html += gaps.length
+      ? "<br><b>목표까지 못 간 맛:</b> " + gaps.join(", ") + ". 이 맛들은 수율·농도에 함께 묶여 있어 따로 움직이기 어렵고, 수율 17~23%를 벗어나는 레시피는 피하도록 했습니다. 원두(로스팅)나 도구를 직접 바꾸면 도달할 수 있는 범위가 달라집니다."
+      : "<br>목표한 맛에 거의 도달했습니다.";
+    msg.innerHTML = html;
+  }
+
+  /* ---------- 막대 ---------- */
+  var barsBox = document.getElementById("bars");
+  ATTRS.forEach(function (a) {
+    var d = document.createElement("div");
+    d.className = "bar-row";
+    d.innerHTML = '<div class="bar-top"><b>' + a[1] + '</b><span id="bn-' + a[0] + '"></span></div><div class="bar"><div class="fill" id="bf-' + a[0] + '"></div><div class="tick" id="bt-' + a[0] + '"></div></div>';
+    barsBox.appendChild(d);
+  });
+
+  /* ---------- 트러블슈팅 ---------- */
+  var TROUBLE = [
+    { t: "신맛이 날카롭고 여운이 짧다", why: "과소추출 신호입니다. 수율이 낮으면 신맛이 남고 단맛·여운이 빠집니다.",
+      steps: ["분쇄를 한 단계 곱게", "물 온도 +1~2°C", "본 붓기 차수 +1 (교반 증가)"], apply: function (s) { s.grind -= 60; s.temp = Math.min(98, s.temp + 1.5); } },
+    { t: "쓰고 떫으며 입안이 마른다", why: "UC Davis 연구에서 쓴맛·떫은맛은 수율이 아니라 농도(TDS)를 따라 커졌습니다. 먼저 농도를 낮추고, 볶은 향·재 같은 향까지 강하면 수율도 낮추세요.",
+      steps: ["추출 후 물 +20g(농도만 낮춤)", "그래도 강하면 분쇄를 한 단계 굵게(농도·수율 함께 낮아짐)", "추출이 길다면 유속 빠른 필터(T-90)"], apply: function (s) { s.bypass = Math.min(100, s.bypass + 20); s.grind += 40; } },
+    { t: "향은 좋은데 밍밍하다", why: "수율보다 농도(TDS)가 낮은 경우입니다. 추출은 충분한데 물이 많습니다.",
+      steps: ["추출 후 더하는 물(바이패스)이 있다면 먼저 줄이기", "본 붓기 차수마다 −10g", "분쇄는 그대로 두고 비교"], apply: function (s) { if (s.bypass > 0) s.bypass = Math.max(0, s.bypass - 20); else s.pourList = s.pourList.map(function (p) { return { w: Math.max(10, p.w - 10), t: p.t }; }); } },
+    { t: "너무 진하고 무겁다", why: "농도가 높은 경우입니다. 쓴맛이 같이 느껴진다면 수율도 높을 수 있습니다.",
+      steps: ["추출 후 물 20g 더하기(바이패스): 수율은 그대로, 농도만 낮춤", "쓴맛이 남으면 분쇄를 굵게"], apply: function (s) { s.bypass = Math.min(100, s.bypass + 20); } },
+    { t: "드로다운이 너무 오래 걸린다", why: "미분이 필터를 막거나 분쇄가 너무 가는 경우입니다. 시간 증가는 과다추출로 이어집니다.",
+      steps: ["유속 빠른 필터(카펙 T-90)로 교체", "분쇄를 조금 굵게", "강한 교반 줄이기"], apply: function (s) { s.filter = s.dripper === "ufo" ? s.filter : "t90"; s.grind += 40; } },
+    { t: "너무 빨리 빠지고 맛이 비어 있다", why: "접촉 시간이 짧아 수율이 낮은 경우입니다. 빠른 드리퍼(NEO)·필터(T-90) 조합에서 자주 생깁니다.",
+      steps: ["분쇄를 곱게", "본 붓기 간격을 5~10초 늘리기", "필요하면 기본 필터로"], apply: function (s) { s.grind -= 60; s.pourList = normTimes(s.pourList.map(function (p, i) { return { w: p.w, t: p.t + 5 * i }; })); } },
+    { t: "발효취·알코올 같은 맛이 너무 강하다", why: "무산소 발효·내추럴 원두에서 흔합니다. 워시드 원두 연구에서 발효 향은 농도가 높을수록 커지고 수율이 높을수록 줄었습니다. 현장에서는 굵게·낮은 온도를 권하는 경우가 많으니, 농도부터 낮추고 비교해 보세요.",
+      steps: ["추출 후 물 +20g으로 농도 낮추기", "그래도 강하면 물 온도 −2°C 또는 분쇄를 조금 굵게", "교반 줄이기: 핸드드립은 약하게, 푸어스테디는 넓은 원형 패턴"], apply: function (s) { s.bypass = Math.min(100, s.bypass + 20); } },
+    { t: "같은 레시피인데 컵마다 맛이 다르다", why: "붓기 편차가 원인인 경우가 많습니다. 핸드드립은 사람마다 유속·높이가 달라집니다.",
+      steps: ["매장 추출은 푸어스테디 레시피로 고정", "교육 시 핸드드립은 붓기 세기·횟수를 통일", "원두 숙성일·분쇄 직후 추출 지키기"], apply: function (s) { s.mode = "ps"; } }
+  ];
+  var tBox = document.getElementById("trouble");
+  TROUBLE.forEach(function (c, i) {
+    var d = document.createElement("div");
+    d.className = "card";
+    d.innerHTML = "<h4>" + c.t + "</h4><p class='why'>" + c.why + "</p><ol>" + c.steps.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol>" +
+      "<button class='btn' type='button' id='tr-" + i + "'>시뮬레이터에 적용해보기</button>";
+    tBox.appendChild(d);
+    d.querySelector("button").addEventListener("click", function () {
+      c.apply(state);
+      var G = GRINDERS[state.grinder]; state.grind = G.toUm(clamp(G.fromUm(state.grind), G.min, G.max));
+      render(); setChartTab("taste"); showView(MQ.matches ? "results" : "sim", true); flash("summary");
+    });
+  });
+
+  /* ---------- 변수 노트 ---------- */
+  var NOTES = [
+    { t: "분쇄도", ev: ["strong", "기본 원리"], b: "곱게 갈수록 표면적이 넓어지고 물이 천천히 빠져 수율이 올라갑니다. 시간과 수율을 동시에 바꾸는 가장 강한 손잡이라 조정은 한 번에 한 단계씩 하세요." },
+    { t: "그라인더", ev: ["mid", "공개 환산 자료"], b: "EK43는 0–16 다이얼 기준 약 180–803 µm(숫자 1당 약 39 µm), 코만단테 C40 MK4는 제조사 기준 클릭당 약 30 µm로 환산했습니다(Red Clix를 쓰면 클릭당 15 µm이므로 클릭 수를 2배로 보세요). 공개 가이드의 V60 범위는 EK43 5.7–13.3, 코만단테 15–25클릭입니다. 같은 µm라도 평면날(EK43)과 원뿔날(코만단테)은 미분 양이 달라 맛이 다를 수 있는데, 이 모델은 그 차이를 반영하지 않습니다." },
+    { t: "물 온도", ev: ["strong", "UC Davis 연구"], b: "온도가 높으면 추출이 빨라져 수율이 오릅니다. 다만 수율·농도를 같게 맞추면 87~93°C 차이는 맛에 거의 영향이 없었습니다. 온도는 맛을 직접 바꾸기보다 수율을 옮기는 도구로 생각하세요." },
+    { t: "원두 : 물 비율", ev: ["strong", "질량 보존"], b: "비율은 농도(TDS)를 가장 직접적으로 바꿉니다. 이 시뮬레이터에서는 뜸 물 양 + 본 붓기 양 × 횟수로 총 물이 정해지고, 추출 후 더하는 물(바이패스)은 수율은 그대로 두고 농도만 낮춥니다. 차트의 대각선이 각 비율에서 가능한 위치입니다." },
+    { t: "추출 시간", ev: ["strong", "결과값"], b: "드립에서 시간은 정하는 값이 아니라 분쇄도·필터·드리퍼·붓기 일정의 결과입니다. 목표 시간에서 벗어나면 원인을 거꾸로 찾는 진단 지표로 쓰세요." },
+    { t: "드리퍼", ev: ["mid", "제조사·리뷰 설명"], b: "V60 02는 60° 원뿔에 큰 구멍 하나라 유속이 분쇄와 붓기에 크게 좌우됩니다. V60 NEO는 위쪽 72개 리브가 아래 9줄로 모이는 구조로 더 빠르고 깨끗한 추출을 지향하고, 얇은 트라이탄 벽이 온도 하락을 줄입니다. UFO는 80° 원뿔과 에어 채널 구조로 비교적 빠르지만 넓은 각도가 접촉 시간을 조금 늘립니다." },
+    { t: "필터", ev: ["mid", "제조사·판매처 설명"], b: "하리오 기본은 기준 유속입니다. UFO 타입 A는 UFO 전용으로 중간 정도의 통제된 유속이며 중간보다 약간 굵은 분쇄를 전제로 합니다. 카펙 T-90은 두께 0.28mm 저밀도에 양면 높은 크레이프라 표면적이 커서, 미분이 붙어도 물길이 유지돼 유속이 빠르고 매끄럽습니다." },
+    { t: "가공 방식", ev: ["mid", "연구 + 현장 경험칙"], b: "가공 방식은 추출 속도보다 맛의 출발점을 크게 바꿉니다. 같은 분쇄 설정에서 입자 크기 분포는 가공 방식과 거의 무관했고(Uman 외 2016), 같은 조건으로 추출하면 가공별 농도 차이도 작았습니다. 생두 성분으로는 내추럴에 포도당·과당이 더 많이 남지만 주요 당인 자당은 차이가 없었고(Knopp 외 2006), 이것이 컵의 단맛으로 그대로 이어진다고 볼 근거는 없습니다. 맛의 출발점 차이(내추럴: 과일 향·바디↑ 산미↓, 워시드: 산미·클린함↑)는 커핑 평가 문헌의 공통 경향을 옮긴 것입니다. 또 같은 로스팅 프로파일이면 내추럴이 2~3% 더 감량되며 더 진하게 볶였다는 연구가 있어(Lindsey 외 2024), 로스팅 슬라이더는 라벨이 아니라 실제 원두 색에 맞추는 것이 좋습니다. 무산소(애너로빅) 발효는 가공 방식과 별개인 발효 조건이라 워시드·허니·내추럴 어디에나 더할 수 있게 했습니다. 목표 수율 범위의 기본값은 현장 경험칙이므로 매장 시음으로 원두별로 정해 입력하세요." },
+    { t: "로스팅 정도", ev: ["mid", "일반 원리"], b: "로스팅이 진할수록 쓴맛·볶은 향이 커지고 산미·과일감은 줄어듭니다. 수율에 대해서는 연구와 현장 감각이 엇갈립니다. 입자 크기를 체로 맞춘 실험에서는 감량률이 약 12~14%를 넘으면 수율이 오히려 줄었고(Lindsey 외 2024), 현장에서는 진한 원두가 잘 부서져 미분이 늘어 더 잘 추출된다고 느낍니다. 그래서 이 모델은 로스팅의 수율 영향을 거의 중립(미디엄 다크에서 약 −1%p)으로 두고, 미분 때문에 물이 조금 느리게 빠지는 효과만 넣었습니다." },
+    { t: "뜸과 붓기", ev: ["weak", "현장 경험"], b: "뜸은 원두 속 CO₂를 빼서 물이 고르게 스며들게 합니다. 너무 짧거나 물이 적으면 수율이 떨어질 수 있습니다. 붓기 횟수와 교반이 늘수록 수율이 오르지만, 과하면 미분이 이동해 떫은맛과 막힘이 생깁니다." },
+    { t: "아이스 브루잉", ev: ["mid", "현장 레시피 종합"], b: "뜨거운 물 일부를 서버 얼음으로 바꿔 바로 식히는 방식입니다. 흔히 뜨거운 물을 1:10~1:11로 줄이고 나머지를 얼음으로 채우며, 얼음은 전체 액체의 3분의 1~절반 정도를 씁니다. 뜨거운 물이 적으면 수율이 떨어지므로 분쇄를 조금 곱게 잡습니다. 이 시뮬레이터의 기본값은 원두 20g, 뜸 40g + 55g × 3회(뜨거운 물 205g), 서버 얼음 100g(총 약 1:15), EK43 기준 약 0.8다이얼 곱게(12.5), 94°C입니다. 원두가 20g으로 늘면 커피층이 두꺼워져 물이 천천히 빠지므로, 분쇄를 많이 곱게 하지 않아도 시간이 확보됩니다." },
+    { t: "푸어스테디", ev: ["mid", "제조사 설명"], b: "10가지 프로그래밍 가능한 패턴, 회차별 물 양·횟수·대기 시간을 레시피로 저장합니다. 유속이 일정해 컵 간 편차가 작고, 바리스타는 분쇄도·비율·온도·패턴 설정에 집중하면 됩니다. 넓은 원형 패턴은 벽 쪽으로 물이 흘러 수율이 약간 낮아질 수 있습니다." }
+  ];
+  var nBox = document.getElementById("notes");
+  NOTES.forEach(function (n) {
+    var d = document.createElement("div");
+    d.className = "card";
+    d.innerHTML = "<h4>" + n.t + "</h4><span class='ev " + n.ev[0] + "'>" + n.ev[1] + "</span><p>" + n.b + "</p>";
+    nBox.appendChild(d);
+  });
+
+  /* ---------- 렌더 ---------- */
+  function render() {
+    // 컨트롤 반영
+    Object.keys(SLIDERS).forEach(function (k) {
+      var o = SLIDERS[k];
+      var shown = o.get ? o.get(state[k]) : state[k];
+      document.getElementById("in-" + k).value = shown;
+      document.getElementById("val-" + k).innerHTML = o.fmt(shown);
+    });
+    [["seg-mode", "mode"], ["seg-process", "process"], ["seg-grinder", "grinder"], ["seg-dripper", "dripper"], ["seg-filter", "filter"], ["seg-agit", "agit"], ["seg-pattern", "pattern"]].forEach(function (p) {
+      document.querySelectorAll("#" + p[0] + " button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === String(state[p[1]]))); });
+    });
+    document.querySelectorAll("#seg-serve button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === serve)); });
+    document.getElementById("hand-only").hidden = state.mode !== "hand";
+    document.getElementById("ps-only").hidden = state.mode !== "ps";
+    document.getElementById("water-on").checked = state.water;
+    document.getElementById("water-box").hidden = !state.water;
+
+    var Gs = GRINDERS[state.grinder];
+    document.getElementById("sum-bean").textContent = procName(state) + " · " + roastName(state.roast);
+    document.getElementById("sum-gear").textContent = DRIPPERS[state.dripper].name + " · " + FILTERS[state.filter].name;
+    document.getElementById("sum-recipe").textContent = (state.grinder === "um" ? Math.round(state.grind) + "µm" : Gs.name + " " + Gs.show(Gs.fromUm(state.grind))) +
+      " · " + state.temp + "°C · " + state.dose + "g" + (serve === "ice" ? " · 얼음 " + state.iceG + "g" : "");
+    var PL = state.pourList, sameW = PL.every(function (p) { return Math.abs(p.w - PL[0].w) < 0.05; }),
+      sameG = PL.every(function (p, i) { return Math.abs(p.t - (i ? PL[i - 1].t : 0) - PL[0].t) < 0.5; });
+    document.getElementById("sum-pour").textContent = "뜸 " + state.bloomW + "g + " +
+      (sameW ? fmtG(PL[0].w) + "g × " + PL.length : PL.length + "차") + (sameW && sameG ? " · " + PL[0].t + "초 간격" : " · 총 " + Math.round(totalW(state)) + "g");
+    syncPT();
+    var umIn = document.getElementById("um-in");
+    if (umIn && document.activeElement !== umIn) umIn.value = Math.round(state.grind);
+    document.getElementById("sum-water").textContent = state.water ? "KH " + state.kh + " · GH " + state.gh + (state.cl ? " · 염소 " + state.cl : "") : "끔";
+    var ex = extract(state), bx0 = extract(baseline);
+    if (ex.invalid) {
+      var msg = "이 조건에서는 음료량을 추정할 수 없습니다. 원두가 머금는 물(약 " + Math.round(activeCal().ret * state.dose) + "g)보다 붓는 물(" + Math.round(ex.W) + "g)이 너무 적어요. 뜸·본 붓기 물을 늘리거나 원두를 줄이세요.";
+      document.getElementById("summary").textContent = msg;
+      document.getElementById("mbar-nums").textContent = "음료량 추정 불가";
+      document.getElementById("mbar-chg").textContent = "붓는 물을 늘리거나 원두를 줄이세요";
+      document.getElementById("diag").innerHTML = '<li><span class="pill bad">물 양</span><span>' + msg + '</span></li>';
+      document.getElementById("stats").innerHTML = '<div class="stat"><div class="k">추출 결과</div><div class="v">—</div><div class="d flat">계산할 수 없는 조건</div></div>';
+      return;
+    }
+    var ta = taste(state, ex), tb = taste(baseline, bx0);
+
+    // 원두·물 양, 붓기 계획
+    var dn = serve === "ice"
+      ? "뜨거운 물 " + Math.round(ex.W) + "g + 서버 얼음 " + state.iceG + "g = 총 1:" + ex.reff.toFixed(1) + " · 서버 음료량 약 " + Math.round(ex.bev) + "g" +
+        (ex.melted < state.iceG ? " · 얼음 약 " + Math.round(state.iceG - ex.melted) + "g이 남음" : " · 얼음이 모두 녹고 서버 온도 약 " + Math.round(ex.serverT) + "°C")
+      : "총 물 " + Math.round(ex.W) + "g (1:" + (ex.W / state.dose).toFixed(1) + ")" + (state.bypass ? " + 추출 후 물 " + state.bypass + "g" : "") + " · 예상 음료량 약 " + Math.round(ex.bev) + "g";
+    document.getElementById("dose-note").textContent = dn;
+    var sch = pourSchedule(state), lateRows = [], lastS = sch[sch.length - 1];
+    for (var i = 1; i < sch.length; i++) if (sch[i][2] > 0.5) lateRows.push(i + "차 " + mmss(sch[i][0]) + "(입력 " + mmss(state.pourList[i - 1].t) + ")");
+    var plan = (serve === "ice" ? "서버 얼음 " + state.iceG + "g · " : "") + "총 물 " + Math.round(ex.W) + "g (뜸 " + state.bloomW + " + 본 붓기 " + Math.round(mainW(state)) + ")" +
+      (state.bypass ? " · 추출 후 물 " + state.bypass + "g" : "") + " · 붓기 끝 " + mmss(lastS[0] + lastS[1] / POUR_RATE) + " · 종료 예상 " + mmss(ex.time);
+    if (lateRows.length) plan += " · ⚠ 앞 차수를 붓는 중이라 늦게 시작: " + lateRows.join(", ") + ". 한 번 붓는 데 (양 ÷ 초당 " + POUR_RATE + "g)초가 걸려요.";
+    document.getElementById("pourplan").textContent = plan;
+
+    // 호환성
+    var fit = document.getElementById("fit-note");
+    var dc = DRIPPERS[state.dripper].cone, fc = FILTERS[state.filter].cone;
+    if (dc !== fc) {
+      fit.hidden = false;
+      fit.textContent = dc === 80
+        ? "UFO는 80° 원뿔이라 60° 원뿔용 필터(" + FILTERS[state.filter].name + ")는 모양이 맞지 않을 수 있어요. 매장에서 실제로 쓰는 조합인지 확인하세요."
+        : "UFO 타입 A는 UFO 전용(80°) 필터라 " + DRIPPERS[state.dripper].name + "에는 맞지 않아요.";
+    } else fit.hidden = true;
+
+    // 통계
+    function delta(v, b, dec, unit) {
+      var d = v - b;
+      if (Math.abs(d) < Math.pow(10, -dec) / 2) return '<div class="d flat">기준과 같음</div>';
+      return '<div class="d ' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(dec) + unit + '</div>';
+    }
+    function tdelta(v, b) {
+      var d = v - b;
+      if (Math.abs(d) < 1) return '<div class="d flat">기준과 같음</div>';
+      return '<div class="d ' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "+" : "−") + Math.round(Math.abs(d)) + '초</div>';
+    }
+    var WIN = getWin(state), TW = serve === "ice" ? [1.35, 1.6] : [1.15, 1.35];
+    function st(v, lo, hi, txtIn, txtLo, txtHi) {
+      return v < lo ? ["warn", txtLo] : v > hi ? ["warn", txtHi] : ["good", txtIn];
+    }
+    var sPE = st(ex.pe, WIN[0], WIN[1], "목표 범위 안", "목표보다 낮음", "목표보다 높음");
+    var sTD = st(ex.tds, TW[0], TW[1], "목표 범위 안", "목표보다 연함", "목표보다 진함");
+    var sTM = st(ex.time, 145, 185, "목표 근처", "목표보다 빠름", "목표보다 느림");
+    document.getElementById("stats").innerHTML =
+      '<div class="stat ' + sPE[0] + '"><div class="k">추출 수율 (PE)</div><div class="v">' + ex.pe.toFixed(1) + '<small>%</small></div><div class="st">' + sPE[1] + '</div><div class="tg">목표 ' + WIN[0] + '~' + WIN[1] + '%</div>' + delta(ex.pe, bx0.pe, 1, "%p") + '</div>' +
+      '<div class="stat ' + sTD[0] + '"><div class="k">' + (serve === "ice" ? "서버 농도 (TDS)" : "농도 (TDS)") + '</div><div class="v">' + ex.tds.toFixed(2) + '<small>%</small></div><div class="st">' + sTD[1] + '</div><div class="tg">목표 ' + TW[0] + '~' + TW[1] + '%</div>' + delta(ex.tds, bx0.tds, 2, "%p") + '</div>' +
+      '<div class="stat ' + sTM[0] + '"><div class="k">총 추출 시간</div><div class="v">' + mmss(ex.time) + '</div><div class="st">' + sTM[1] + '</div><div class="tg">목표 2:45</div>' + tdelta(ex.time, bx0.time) + '</div>' +
+      '<div class="stat"><div class="k">' + (serve === "ice" ? "아이스 총 비율" : "총 비율") + '</div><div class="v">1:' + ex.reff.toFixed(1) + '</div><div class="tg">원두 ' + state.dose + 'g · 물 ' + Math.round(ex.W) + 'g' +
+        (serve === "ice" ? ' · 얼음 ' + state.iceG + 'g' : '') + (state.bypass ? ' · 추가 물 ' + state.bypass + 'g' : '') + '</div></div>';
+
+    // 컨트롤 차트
+    drawRatioLines(ex.reffLine);
+    var PW = getWin(state);
+    document.getElementById("anaer-on").checked = !!state.anaer;
+    document.getElementById("win-lo").value = PW[0]; document.getElementById("win-hi").value = PW[1];
+    procBand.setAttribute("x", bx(PW[0])); procBand.setAttribute("width", bx(PW[1]) - bx(PW[0]));
+    procLabel.setAttribute("x", (bx(PW[0]) + bx(PW[1])) / 2);
+    procLabel.textContent = "목표 " + PW[0] + "~" + PW[1] + "%" + (state.winLo == null ? " (참고값)" : "");
+    document.getElementById("proc-note").textContent = PROCESSES[state.process].note + (state.anaer ? " " + ANAER.note : "");
+    document.getElementById("lg-base").textContent = "기준 레시피: 수율 " + bx0.pe.toFixed(1) + "% · " + (serve === "ice" ? "서버 농도 " : "농도 ") + bx0.tds.toFixed(2) + "%";
+    var cx = bx(clamp(ex.pe, PE_MIN, PE_MAX)), cy = by(clamp(ex.tds, TDS_MIN, TDS_MAX));
+    curPt.setAttribute("cx", cx); curPt.setAttribute("cy", cy);
+    basePt.setAttribute("cx", bx(clamp(bx0.pe, PE_MIN, PE_MAX))); basePt.setAttribute("cy", by(clamp(bx0.tds, TDS_MIN, TDS_MAX)));
+    var lo = ex.pe - ex.spread, hi = ex.pe + ex.spread, k = ex.reffLine - 2;
+    spreadLine.setAttribute("x1", bx(lo)); spreadLine.setAttribute("y1", by(lo / k));
+    spreadLine.setAttribute("x2", bx(hi)); spreadLine.setAttribute("y2", by(hi / k));
+    curLabel.setAttribute("x", cx + (cx > 380 ? -12 : 12)); curLabel.setAttribute("y", cy - 12);
+    curLabel.setAttribute("text-anchor", cx > 380 ? "end" : "start");
+    curLabel.textContent = ex.pe.toFixed(1) + "% · " + ex.tds.toFixed(2) + "%";
+    // 실측 비교: 수율 = 음료 무게 × TDS ÷ 원두량
+    renderMeasure(ex, cx, cy);
+    renderRecMarks();
+    document.getElementById("lg-cal").hidden = activeCal() === CAL0;
+
+    // 레이더
+    rBase.setAttribute("points", ATTRS.map(function (a, i) { return rpt(i, tb[a[0]]).join(","); }).join(" "));
+    var pts = ATTRS.map(function (a, i) { return rpt(i, ta[a[0]]); });
+    rCur.setAttribute("points", pts.map(function (p) { return p.join(","); }).join(" "));
+    pts.forEach(function (p, i) { rDots[i].setAttribute("cx", p[0]); rDots[i].setAttribute("cy", p[1]); });
+    invRender(ta);
+
+    // 막대
+    var big = null;
+    ATTRS.forEach(function (a) {
+      var v = ta[a[0]], b = tb[a[0]], d = v - b;
+      document.getElementById("bf-" + a[0]).style.width = (v * 10) + "%";
+      document.getElementById("bt-" + a[0]).style.left = "calc(" + (b * 10) + "% - 1px)";
+      var ds = Math.abs(d) < 0.05 ? "" : ' <span class="d ' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + "</span>";
+      document.getElementById("bn-" + a[0]).innerHTML = v.toFixed(1) + ds;
+      if (!big || Math.abs(d) > Math.abs(big.d)) big = { n: a[1], d: d };
+    });
+
+    // 요약
+    var sum = document.getElementById("summary");
+    var PWz = getWin(state);
+    var zone = ex.pe < 18 ? "과소추출 쪽" : ex.pe > 22 ? "과다추출 쪽" : "적정 수율 범위";
+    if (ex.pe >= 18 && ex.pe <= 22 && (ex.pe < PWz[0] || ex.pe > PWz[1])) zone += "(단, 목표 " + PWz[0] + "~" + PWz[1] + "%보다 " + (ex.pe > PWz[1] ? "높음" : "낮음") + ")";
+    var badge = ex.pe < 18 ? ["warn", "과소추출 쪽"] : ex.pe > 22 ? ["warn", "과다추출 쪽"] :
+      (ex.pe < PWz[0] || ex.pe > PWz[1]) ? ["info", "목표 범위 밖"] : ["good", "적정 추출"];
+    var s = '<span class="badge ' + badge[0] + '">' + badge[1] + '</span><span class="msg">' +
+      ((big && Math.abs(big.d) >= 0.3)
+        ? "기준 레시피와 비교해 <strong>" + big.n + " " + (big.d > 0 ? "+" : "−") + Math.abs(big.d).toFixed(1) + "</strong>로 가장 크게 바뀌었어요."
+        : "기준 레시피와 거의 같은 맛이에요.") + '</span>';
+    if (activeCal() !== CAL0) s = '<span class="badge info">실측 보정 중 · 기록 ' + activeCal().n + '개</span>' + s;
+    sum.innerHTML = s;
+    document.getElementById("mbar-nums").innerHTML = "수율 <span>" + ex.pe.toFixed(1) + "%</span> · 농도 <span>" + ex.tds.toFixed(2) + "%</span> · <span>" + mmss(ex.time) + "</span>";
+    document.getElementById("mbar-chg").textContent = (big && Math.abs(big.d) >= 0.3)
+      ? "기준 대비 " + big.n + " " + (big.d > 0 ? "+" : "−") + Math.abs(big.d).toFixed(1)
+      : "맛 프로필은 기준과 거의 같음";
+
+    // 진단
+    var dg = [];
+    var PWd = getWin(state);
+    if (ex.pe >= 18 && ex.pe <= 22 && (ex.pe < PWd[0] || ex.pe > PWd[1]))
+      dg.push(["info", "참고", "현재 수율 " + ex.pe.toFixed(1) + "%는 목표 범위(" + PWd[0] + "~" + PWd[1] + "%" + (state.winLo == null ? ", 가공별 참고값" : "") + ")보다 " + (ex.pe > PWd[1] ? "높습니다" : "낮습니다") +
+        ". 참고값은 현장 경험칙이므로, 시음으로 확인한 뒤 원두별 목표를 직접 입력해 쓰세요."]);
+    if (ex.pe < 18) dg.push(["warn", "수율", "수율이 18% 아래입니다. 신맛이 튀고 여운이 짧을 수 있어요. 분쇄를 곱게, 온도를 높게, 또는 붓기 횟수를 늘려 보세요."]);
+    else if (ex.pe > 22) dg.push(["warn", "수율", "수율이 22%를 넘었습니다. 볶은 향·재 같은 향이 커지고 신맛·과일감은 줄어요. 쓴맛·떫은맛은 연구상 농도를 따르므로 농도도 함께 확인하세요."]);
+    else dg.push(["good", "수율", "수율이 18~22% 범위 안입니다."]);
+    if (serve === "ice") {
+      if (ex.tds < 1.35) dg.push(["info", "농도", "서버 농도가 " + ex.tds.toFixed(2) + "%입니다. 컵 얼음이 녹으면 더 연해지니 밍밍할 수 있어요. 원두를 늘리거나 얼음을 줄이세요."]);
+      else if (ex.tds > 1.6) dg.push(["info", "농도", "서버 농도가 " + ex.tds.toFixed(2) + "%로 진합니다. 얼음을 늘리거나 뜨거운 물 비율을 올리세요."]);
+      else dg.push(["good", "농도", "서버 농도 " + ex.tds.toFixed(2) + "%. 컵 얼음으로 조금 더 희석되는 것을 전제로 한 적정 범위(1.35~1.6%)입니다."]);
+      if (ex.melted < state.iceG) dg.push(["warn", "얼음", "뜨거운 커피로 다 녹이지 못하는 양입니다. 서버에 얼음이 남으면 컵마다 희석 정도가 달라져요."]);
+    } else if (ex.tds > 1.35) {
+      var addW = Math.round((ex.pe * state.dose / 1.25 - ex.bev) / 5) * 5;
+      var doseFor = 1.25 * (ex.W + (state.bypass || 0)) / (ex.pe + 2.5);
+      dg.push(["info", "농도", "농도가 목표(1.25%)보다 높습니다(" + ex.tds.toFixed(2) + "%). 같은 붓기로 1.25%를 맞추려면 추출 후 물을 약 " + addW + "g 더하거나(바이패스), 원두를 약 " + doseFor.toFixed(1) + "g으로 줄이세요."]);
+    }
+    else if (ex.tds < 1.15) dg.push(["info", "농도", "농도가 낮은 편입니다(" + ex.tds.toFixed(2) + "%). 밍밍하면 비율을 진하게 조정하세요."]);
+    var tgt = 165;
+    var dt = ex.time - tgt;
+    if (Math.abs(dt) >= 20 && ex.time <= 240 && ex.time >= 120) dg.push(["info", "시간", "목표 " + mmss(tgt) + "보다 " + Math.round(Math.abs(dt)) + "초 " + (dt > 0 ? "깁니다. 분쇄를 조금 굵게 하거나 유속 빠른 필터를 고려하세요." : "짧습니다. 분쇄를 조금 곱게 해보세요.")]);
+    if (ex.time > 240) dg.push(["bad", "시간", "추출이 4분을 넘습니다. 미분이나 필터 막힘을 의심하세요. 분쇄를 굵게 하거나 유속 빠른 필터를 써보세요."]);
+    else if (ex.time < 120) dg.push(["warn", "시간", "추출이 2분 안에 끝납니다. 접촉 시간이 짧아 맛이 비어 있을 수 있어요."]);
+    if (state.pourList[0].t < 25) dg.push(["warn", "뜸", "1차 붓기가 " + mmss(state.pourList[0].t) + "에 시작해 뜸이 짧아요. CO₂가 덜 빠질 수 있어 신선한 원두일수록 30초 이상을 권합니다."]);
+    if (state.mode === "hand") dg.push(["info", "편차", "핸드드립은 같은 레시피도 컵마다 수율이 ±0.8%p 정도 흔들릴 수 있다고 가정했습니다(예시). 차트의 막대가 그 범위입니다."]);
+    if (state.water && (state.gh < 30 || state.gh > 150))
+      dg.push(["info", "경도", state.gh < 30
+        ? "총경도 30 mg/L 미만에서 맛이 얇아졌다는 실험 보고가 있지만, 칼슘·마그네슘만 바꾼 통제 관능 실험에서는 뚜렷한 차이가 없었습니다. 맛 점수에는 반영하지 않았으니 시음으로 비교해 보세요."
+        : "고경도는 맛보다 장비 관리 항목입니다. 스케일은 경도와 알칼리도를 함께 봐야 하니 필터·정수 관리 기준을 확인하세요. 맛 점수에는 반영하지 않았습니다."]);
+    if (state.water && (state.kh > 75 || state.cl > 0)) {
+      var w = [];
+      if (state.kh > 75) w.push("알칼리도가 높아 산미가 눌립니다");
+      if (state.cl > 0) w.push("잔류염소가 클린함을 깎습니다");
+      dg.push(["warn", "물", w.join(", ") + "."]);
+    }
+    document.getElementById("diag").innerHTML = dg.map(function (x) {
+      return '<li><span class="pill ' + x[0] + '">' + x[1] + '</span><span>' + x[2] + '</span></li>';
+    }).join("");
+  }
+
+  /* =====================================================================
+     실측 결과 입력·비교, 추출 기록 저장·관리, 실측 보정
+     - 저장: 계정 저장소(db, 아티팩트에서 열 때)가 있으면 거기에, 없으면 이 기기(localStorage)에
+     - 기록 내용(메모 등)은 남이 쓴 값일 수 있어 화면에는 textContent로만 넣음
+     ===================================================================== */
+  var REC = { list: [], mode: "local", db: null, connecting: false, note: "", localOnly: 0 };
+  var DL = null;   // 파일 저장(downloads) 기능, 있으면 사용
+  var LOGF = "all";
+
+  function newId() { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function num(x) {
+    if (typeof x === "number") return isFinite(x) ? x : null;
+    if (typeof x === "string" && x.trim() !== "" && isFinite(+x)) return +x;
+    return null;
+  }
+  function fmtDate(ts) {
+    var d = new Date(ts), w = "일월화수목금토".charAt(d.getDay());
+    return (d.getMonth() + 1) + "/" + d.getDate() + "(" + w + ") " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+  /* ---------- 레시피·기록 검증 (저장소·백업 파일의 값은 믿지 않고 범위를 다시 맞춤) ---------- */
+  var RANGE = { roast: [0, 100], grind: [100, 1600], temp: [70, 100], dose: [5, 40], iceG: [0, 400], bypass: [0, 400], bloomW: [5, 200],
+    agit: [0, 2], kh: [0, 500], gh: [0, 1000], cl: [0, 5] };
+  var ENUM = { mode: ["ps", "hand"], pattern: ["center", "spiral", "wide"], process: Object.keys(PROCESSES), grinder: Object.keys(GRINDERS),
+    dripper: Object.keys(DRIPPERS), filter: Object.keys(FILTERS) };
+  function sanitizeRecipe(r, base) {
+    if (!r || typeof r !== "object") return null;
+    var o = {};
+    Object.keys(base).forEach(function (k) {
+      var v = r[k], b = base[k], n = num(v);
+      if (k === "pourList") {
+        var L = Array.isArray(v) ? v.slice(0, 8).map(function (p) { return p && typeof p === "object" ? { w: num(p.w), t: num(p.t) } : null; })
+          .filter(function (p) { return p && p.w > 0 && p.t > 0; }) : [];
+        o.pourList = L.length ? normTimes(L.map(function (p) { return { w: clamp(p.w, 1, 300), t: clamp(p.t, 1, 600) }; }))
+          : b.map(function (p) { return { w: p.w, t: p.t }; });
+      } else if (ENUM[k]) o[k] = ENUM[k].indexOf(v) >= 0 ? v : b;
+      else if (typeof b === "boolean") o[k] = typeof v === "boolean" ? v : b;
+      else if (k === "winLo" || k === "winHi") o[k] = n != null ? clamp(n, 14, 26) : null;
+      else if (typeof b === "number") o[k] = n != null ? (RANGE[k] ? clamp(n, RANGE[k][0], RANGE[k][1]) : n) : b;
+      else o[k] = b;
+    });
+    o.agit = Math.round(o.agit);
+    if (o.winLo != null && o.winHi != null && o.winLo >= o.winHi) o.winLo = o.winHi = null;
+    return o;
+  }
+  function sanitizeRec(o) {
+    if (!o || typeof o !== "object") return null;
+    var m = o.meas || {}, p = o.pred || {}, sv = o.serve === "ice" ? "ice" : "hot";
+    var tds = num(m.tds), bev = num(m.bev), tm = num(m.time);
+    if (!(tds > 0.2 && tds < 5 && bev > 5 && bev < 2000)) return null;
+    var recipe = sanitizeRecipe(o.recipe, sv === "ice" ? DEFAULT_ICE : DEFAULT);
+    if (!recipe) return null;
+    return {
+      v: 1, id: typeof o.id === "string" && /^[A-Za-z0-9_.~:@+-]{1,100}$/.test(o.id) ? o.id : newId(),
+      ts: num(o.ts) || Date.now(), serve: sv, memo: typeof o.memo === "string" ? o.memo.slice(0, 120) : "", recipe: recipe,
+      pred: { pe: num(p.pe), tds: num(p.tds), bev: num(p.bev), time: num(p.time), cal: !!p.cal },
+      meas: { tds: tds, bev: bev, time: tm > 0 ? tm : null }, cal: !!o.cal, show: o.show !== false
+    };
+  }
+  function snapshotRecipe(s) {
+    var o = {};
+    Object.keys(DEFAULT).forEach(function (k) { o[k] = k === "pourList" ? s.pourList.map(function (p) { return { w: p.w, t: p.t }; }) : s[k]; });
+    return o;
+  }
+  function recPE(r) { return r.meas.tds * r.meas.bev / r.recipe.dose; }
+
+  /* ---------- 실측 보정 계산 ----------
+     ① 원두가 머금는 물: 핫 기록(얼음 없음)의 (붓는 물 + 추출 후 물 − 실측 음료) ÷ 원두
+     ② 물 빠지는 속도: 실제 시간이 있는 기록에서 예상 시간과의 로그 비율 평균이 0이 되는 배율(이분법)
+     ③ 수율 배율: ①②를 적용한 예상 수율 대비 실측 수율의 기하평균
+     기록이 적을수록 흔들리므로 범위를 제한함 */
+  function computeCal(list) {
+    var use = list.filter(function (r) { return r.cal; }).slice(-40);
+    var c = { ret: 2.0, flow: 1, pe: 1, n: use.length, nRet: 0, nTime: 0 };
+    if (!use.length) return c;
+    var hot = use.filter(function (r) { return !(r.recipe.iceG > 0); });
+    if (hot.length) {
+      var sr = 0;
+      hot.forEach(function (r) { sr += (totalW(r.recipe) + (r.recipe.bypass || 0) - r.meas.bev) / r.recipe.dose; });
+      c.ret = clamp(sr / hot.length, 1.2, 3.2); c.nRet = hot.length;
+    }
+    var timed = use.filter(function (r) { return r.meas.time > 0; });
+    if (timed.length) {
+      var lo = Math.log(0.25), hi = Math.log(4);
+      for (var it = 0; it < 22; it++) {
+        var mid = (lo + hi) / 2, f = Math.exp(mid), g = 0;
+        timed.forEach(function (r) { g += Math.log(simTime(r.recipe, K0 * f, c.ret) / r.meas.time); });
+        if (g > 0) lo = mid; else hi = mid;   // 예상이 길면 더 빠르게(배율↑)
+      }
+      c.flow = Math.exp((lo + hi) / 2); c.nTime = timed.length;
+    }
+    var lr = 0, probe = { ret: c.ret, flow: c.flow, pe: 1 };
+    use.forEach(function (r) { lr += Math.log(recPE(r) / extract(r.recipe, probe).pe); });
+    c.pe = clamp(Math.exp(lr / use.length), 0.7, 1.3);
+    return Object.freeze(c);
+  }
+
+  /* ---------- 저장소: 계정(db) 또는 이 기기(localStorage) ---------- */
+  function loadLocal() {
+    try {
+      var a = JSON.parse(LS.get("records") || "[]");
+      return Array.isArray(a) ? a.map(sanitizeRec).filter(Boolean) : [];
+    } catch (e) { return []; }
+  }
+  function writeLocal(L) { return LS.set("records", JSON.stringify(L)); }
+  var wq = {};   // 같은 문서에는 한 번에 하나씩 쓰기
+  function queued(id, fn) { var p = (wq[id] || Promise.resolve()).then(fn, fn); wq[id] = p.catch(function () {}); return p; }
+  function localFail() { return Promise.reject({ code: "local_full", message: "이 기기에 저장할 수 없어요(저장 공간이 꽉 찼거나 막혀 있어요)." }); }
+  var STORE = {
+    add: function (r) {
+      if (REC.mode === "db") return queued(r.id, function () { return REC.db.collection("brews").doc(r.id).set(r); });
+      var L = loadLocal(); L.push(r);
+      if (!writeLocal(L)) return localFail();
+      onRecs(L); return Promise.resolve();
+    },
+    update: function (id, patch) {
+      if (REC.mode === "db") return queued(id, function () { return REC.db.collection("brews").doc(id).update(patch); });
+      var L = loadLocal().map(function (r) { return r.id === id ? Object.assign({}, r, patch) : r; });
+      if (!writeLocal(L)) return localFail();
+      onRecs(L); return Promise.resolve();
+    },
+    remove: function (id) {
+      if (REC.mode === "db") return queued(id, function () { return REC.db.collection("brews").doc(id).delete(); });
+      var L = loadLocal().filter(function (r) { return r.id !== id; });
+      if (!writeLocal(L)) return localFail();
+      onRecs(L); return Promise.resolve();
+    }
+  };
+  function errText(e) {
+    var c = e && e.code;
+    if (c === "invalid_argument") return "이 화면은 보기 권한이라 저장할 수 없어요.";
+    if (c === "quota_exceeded") return "저장 공간이 가득 찼어요. 오래된 기록을 지운 뒤 다시 저장하세요.";
+    if (c === "resource_exhausted") return "요청이 몰렸어요. 잠시 뒤 다시 해 보세요.";
+    if (c === "local_full") return e.message;
+    return "저장소에 연결하지 못했어요. 잠시 뒤 다시 해 보세요.";
+  }
+  function onRecs(list) {
+    REC.list = list.slice().sort(function (a, b) { return a.ts - b.ts; });
+    calState.fit = computeCal(REC.list);
+    render(); renderLog();
+  }
+  function initRecords() {
+    REC.list = loadLocal().sort(function (a, b) { return a.ts - b.ts; });
+    calState.fit = computeCal(REC.list);
+    renderLog();
+    if (!(window.claude && typeof window.claude.use === "function")) return;
+    window.claude.use("downloads").then(function (d) { DL = d || null; }, function () {});
+    window.claude.use("db").then(function (db) {
+      if (!db) return;
+      REC.db = db; REC.connecting = true; renderLog();
+      var timer = setTimeout(function () { REC.note = "계정 저장소 응답이 늦어요. 연결되면 자동으로 보여요."; renderLog(); }, 10000);
+      db.collection("brews").orderBy("ts", "desc").limit(500).onSnapshot(function (snap) {
+        if (!snap.metadata.fromCache) { clearTimeout(timer); REC.note = ""; }
+        REC.mode = "db"; REC.connecting = false; REC.localOnly = loadLocal().length;
+        onRecs(snap.docs.map(function (d) { return sanitizeRec(Object.assign({}, d.data(), { id: d.id })); }).filter(Boolean));
+      }, function (e) {
+        clearTimeout(timer);
+        REC.mode = "local"; REC.db = null; REC.connecting = false;
+        REC.note = e && e.code === "revoked" ? "" : "계정 저장소를 쓸 수 없어 이 기기에 저장해요.";
+        onRecs(loadLocal());
+      });
+    }, function () {});
+  }
+
+  /* ---------- 실측 입력 → 예상과 비교 ---------- */
+  function readMeas() {
+    var tds = parseFloat(document.getElementById("m-tds").value), bev = parseFloat(document.getElementById("m-bev").value);
+    var tm = parseTime(document.getElementById("m-time").value);
+    return { tds: isFinite(tds) && tds > 0.2 && tds < 5 ? tds : null, bev: isFinite(bev) && bev > 5 && bev < 2000 ? bev : null,
+      time: isFinite(tm) && tm >= 20 && tm <= 1200 ? tm : null };
+  }
+  var KIND = {
+    pe: { f: function (v) { return v.toFixed(1) + "%"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%p"; }, big: 1 },
+    tds: { f: function (v) { return v.toFixed(2) + "%"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%p"; }, big: 0.08 },
+    g: { f: function (v) { return Math.round(v) + "g"; }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)) + "g"; }, big: 10 },
+    t: { f: function (v) { return mmss(v); }, d: function (v) { return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)) + "초"; }, big: 15 }
+  };
+  // rows: [이름, 예상, 실측, 종류] — 숫자만 들어가므로 HTML로 조립해도 안전
+  function cmpHTML(rows) {
+    var h = '<thead><tr><th scope="col"><span class="vh">항목</span></th><th scope="col">예상</th><th scope="col">실측</th><th scope="col">차이</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var K = KIND[r[3]], hasP = r[1] != null && isFinite(r[1]), hasM = r[2] != null && isFinite(r[2]);
+      var d = hasP && hasM ? r[2] - r[1] : null;
+      h += '<tr><th scope="row">' + r[0] + '</th><td>' + (hasP ? K.f(r[1]) : "—") + '</td><td>' + (hasM ? "<b>" + K.f(r[2]) + "</b>" : "—") + '</td>' +
+        '<td class="' + (d == null ? "" : Math.abs(d) >= K.big ? "big" : "ok") + '">' + (d == null ? "" : K.d(d)) + '</td></tr>';
+    });
+    return h + "</tbody>";
+  }
+  function renderMeasure(ex, cx, cy) {
+    if (!REC) return;
+    var M = readMeas();
+    document.getElementById("m-bev").placeholder = Math.round(ex.bev);
+    document.getElementById("m-time").placeholder = mmss(ex.time);
+    document.getElementById("m-hint").textContent = serve === "ice"
+      ? "음료 무게는 서버에 담긴 액체 전체(커피 + 녹은 얼음)예요. 남은 얼음은 빼고 재고, TDS도 같은 액체에서 재세요. 칸이 비어 있으면 회색 글자가 예상값이에요."
+      : "음료 무게는 최종 커피 전체예요" + (state.bypass ? "(추출 후 더한 물 " + state.bypass + "g 포함)" : "") + ". TDS도 그 상태에서 재세요. 칸이 비어 있으면 회색 글자가 예상값이에요.";
+    var mPE = M.tds ? (M.bev || ex.bev) * M.tds / state.dose : null;
+    document.getElementById("m-cmp").innerHTML = cmpHTML([["수율", ex.pe, mPE, "pe"], [serve === "ice" ? "서버 농도" : "농도", ex.tds, M.tds, "tds"],
+      ["음료 무게", ex.bev, M.bev, "g"], ["추출 시간", ex.time, M.time, "t"]]);
+    document.getElementById("m-save").disabled = !(M.tds && M.bev);
+    var out = document.getElementById("m-out");
+    if (!M.tds) {
+      measPt.style.display = "none"; measLine.style.display = "none";
+      out.textContent = "추출이 끝나면 음료 무게와 굴절계로 잰 TDS를 넣으세요. 실제 수율(음료 무게 × TDS ÷ 원두량)을 계산해 위 차트에 ◆로 표시하고, 실제 추출 시간까지 넣으면 물 빠지는 속도도 비교해요. 저장하면 기록 화면에서 모아 보고 보정에 쓸 수 있어요.";
+      return;
+    }
+    var mx = bx(clamp(mPE, PE_MIN, PE_MAX)), my = by(clamp(M.tds, TDS_MIN, TDS_MAX));
+    measPt.setAttribute("d", "M" + mx + " " + (my - 8) + "l8 8l-8 8l-8 -8z"); measPt.style.display = "";
+    measLine.setAttribute("x1", cx); measLine.setAttribute("y1", cy); measLine.setAttribute("x2", mx); measLine.setAttribute("y2", my); measLine.style.display = "";
+    var dPE = mPE - ex.pe, t = [];
+    t.push(Math.abs(dPE) < 0.7 ? "수율은 예상과 거의 같아요." : "예상보다 " + (dPE < 0 ? "덜" : "더") + " 추출됐어요(수율 " + KIND.pe.d(dPE) + ").");
+    if (M.time) {
+      var dt = M.time - ex.time;
+      if (Math.abs(dt) >= 10) t.push("물이 예상보다 " + Math.abs(Math.round(dt)) + "초 " + (dt > 0 ? "늦게" : "빨리") + " 빠졌어요" + (dt > 0 ? "(미분·필터 막힘·더 고운 분쇄 가능성)." : "(더 굵은 분쇄·빠른 필터·채널링 가능성)."));
+    }
+    if (M.bev) {
+      var db = M.bev - ex.bev;
+      if (Math.abs(db) >= 8) t.push("음료가 예상보다 " + Math.abs(Math.round(db)) + "g " + (db > 0 ? "많아요" : "적어요") + "(원두가 머금는 물이 다르거나 붓는 양이 달랐을 수 있어요).");
+    } else t.push("음료 무게가 비어 있어 예상값 " + Math.round(ex.bev) + "g으로 계산했어요. 저장하려면 무게를 넣어 주세요.");
+    if (Math.abs(dPE) >= 0.7) t.push("같은 원두·그라인더에서 차이가 반복되면 기록을 저장하고 보정에 반영해 보세요.");
+    out.textContent = t.join(" ");
+  }
+  function renderRecMarks() {
+    if (!REC) return;
+    recG.innerHTML = "";
+    REC.list.forEach(function (r, i) {
+      if (!r.show || r.serve !== serve) return;
+      var pe = recPE(r), x = bx(clamp(pe, PE_MIN, PE_MAX)), y = by(clamp(r.meas.tds, TDS_MIN, TDS_MAX));
+      var g = el("g", {}, recG);
+      el("title", {}, g, "#" + (i + 1) + " " + fmtDate(r.ts) + " · 수율 " + pe.toFixed(1) + "% · 농도 " + r.meas.tds.toFixed(2) + "%" + (r.memo ? " · " + r.memo : ""));
+      el("path", { d: "M" + x + " " + (y - 6) + "l6 6l-6 6l-6 -6z", fill: "var(--surface)", stroke: "var(--muted)", "stroke-width": 1.6 }, g);
+      el("text", { x: x + 8, y: y - 5, "font-size": 10.5, fill: "var(--muted)", "class": "zl" }, g, "#" + (i + 1));
+    });
+  }
+  function clearMeas() { ["m-tds", "m-bev", "m-time", "m-memo"].forEach(function (id) { document.getElementById(id).value = ""; }); }
+  document.getElementById("m-clear").addEventListener("click", function () { clearMeas(); document.getElementById("m-saved").hidden = true; render(); });
+  document.getElementById("m-save").addEventListener("click", function () {
+    var M = readMeas(), btn = this, saved = document.getElementById("m-saved");
+    if (!(M.tds && M.bev)) return;
+    var ex = extract(state);
+    var rec = sanitizeRec({ id: newId(), ts: Date.now(), serve: serve, memo: document.getElementById("m-memo").value.trim(), recipe: snapshotRecipe(state),
+      pred: { pe: Math.round(ex.pe * 100) / 100, tds: Math.round(ex.tds * 1000) / 1000, bev: Math.round(ex.bev), time: Math.round(ex.time), cal: activeCal() !== CAL0 },
+      meas: M, cal: document.getElementById("m-cal").checked, show: true });
+    btn.disabled = true;
+    STORE.add(rec).then(function () {
+      var turnedOn = rec.cal && !calState.on;
+      if (rec.cal) { calState.on = true; LS.set("calOn", "1"); }
+      clearMeas(); render(); renderLog();
+      saved.hidden = false; saved.textContent = "";
+      saved.appendChild(document.createTextNode("기록에 저장했어요(" + fmtDate(rec.ts) + ")." + (rec.cal ? (turnedOn ? " 모델 보정을 켜고 이 기록을 반영했어요." : " 모델 보정에 반영했어요.") : "") + " "));
+      var a = document.createElement("button"); a.type = "button"; a.className = "linkbtn"; a.textContent = "기록 보기";
+      a.addEventListener("click", function () { showView("log", true); });
+      saved.appendChild(a);
+    }, function (e) {
+      btn.disabled = false; saved.hidden = false; saved.textContent = "저장하지 못했어요. " + errText(e);
+    });
+  });
+
+  /* ---------- 기록 화면 ---------- */
+  function recipeLine(rc, sv) {
+    var G = GRINDERS[rc.grinder];
+    var grind = rc.grinder === "um" ? Math.round(rc.grind) + "µm" : G.name + " " + G.show(G.fromUm(rc.grind));
+    var pours = rc.pourList.map(function (p) { return fmtG(p.w) + "g@" + mmss(p.t); }).join(" · ");
+    return grind + " · " + rc.temp + "°C · 원두 " + rc.dose + "g · " + DRIPPERS[rc.dripper].name + " · " + FILTERS[rc.filter].name +
+      " · 뜸 " + rc.bloomW + "g → " + pours + " (총 " + Math.round(totalW(rc)) + "g)" + (rc.bypass ? " · 추출 후 물 " + rc.bypass + "g" : "") +
+      (sv === "ice" ? " · 얼음 " + rc.iceG + "g" : "") + " · " + procName(rc) + " · " + roastName(rc.roast);
+  }
+  function calItem(k, v, sub) { return '<div class="calitem"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + sub + '</span></div>'; }
+  function renderCal() {
+    var f = calState.fit, body = document.getElementById("cal-body"), card = body.parentNode;
+    document.getElementById("cal-on").checked = calState.on;
+    card.classList.toggle("off", !calState.on);
+    if (!f || !f.n) {
+      body.innerHTML = '<p class="ctrl-hint" style="margin:0">보정에 반영한 기록이 아직 없어요. 기록마다 "보정에 반영"을 켜거나, 실측을 저장할 때 "모델 보정에 반영"을 고르세요.</p>';
+      return;
+    }
+    var base = serve === "ice" ? DEFAULT_ICE : DEFAULT, e0 = extract(base, CAL0), e1 = extract(base, f), dT = (e1.time / e0.time - 1) * 100;
+    body.innerHTML = '<div class="calgrid">' +
+      calItem("수율 배율", "×" + f.pe.toFixed(3), "기본 레시피 " + e0.pe.toFixed(1) + "% → " + e1.pe.toFixed(1) + "%") +
+      calItem("추출 시간", f.nTime ? (dT >= 0 ? "+" : "−") + Math.abs(dT).toFixed(0) + "%" : "변화 없음",
+        f.nTime ? "기본 레시피 " + mmss(e0.time) + " → " + mmss(e1.time) + " · 시간 기록 " + f.nTime + "개" : "실제 추출 시간을 넣은 기록이 없어요") +
+      calItem("원두가 머금는 물", f.ret.toFixed(2) + "g/g", f.nRet ? "기본 2.00 · 음료 " + Math.round(e0.bev) + " → " + Math.round(e1.bev) + "g · 핫 기록 " + f.nRet + "개" : "핫 기록이 없어 기본값 유지") +
+      '</div><p class="ctrl-hint" style="margin:0">반영한 기록 ' + f.n + '개 기준 · ' + (serve === "ice" ? "아이스" : "핫") + ' 기본 레시피로 보여준 예시예요.' +
+      (calState.on ? "" : " 지금은 꺼져 있어 시뮬레이터는 기본 모델로 계산해요.") + '</p>';
+  }
+  function logMsg(t) { var m = document.getElementById("log-msg"); m.hidden = !t; m.textContent = t || ""; }
+  function recCard(r, n) {
+    var art = document.createElement("article");
+    art.className = "rec"; art.dataset.id = r.id;
+    var hd = document.createElement("header");
+    var no = document.createElement("span"); no.className = "no"; no.textContent = "#" + n;
+    var dt = document.createElement("span"); dt.className = "date"; dt.textContent = fmtDate(r.ts);
+    var tg = document.createElement("span"); tg.className = "tag"; tg.textContent = (r.serve === "ice" ? "아이스" : "핫") + " · " + (r.recipe.mode === "hand" ? "핸드드립" : "푸어스테디");
+    hd.appendChild(no); hd.appendChild(dt); hd.appendChild(tg);
+    if (r.pred.cal) { var t2 = document.createElement("span"); t2.className = "tag"; t2.textContent = "보정 모델로 예상"; hd.appendChild(t2); }
+    if (r.memo) { var mm = document.createElement("span"); mm.className = "memo"; mm.textContent = r.memo; hd.appendChild(mm); }
+    art.appendChild(hd);
+    var rl = document.createElement("div"); rl.className = "recipe"; rl.textContent = recipeLine(r.recipe, r.serve); art.appendChild(rl);
+    var tb = document.createElement("table"); tb.className = "cmp";
+    tb.innerHTML = cmpHTML([["수율", r.pred.pe, recPE(r), "pe"], [r.serve === "ice" ? "서버 농도" : "농도", r.pred.tds, r.meas.tds, "tds"],
+      ["음료 무게", r.pred.bev, r.meas.bev, "g"], ["추출 시간", r.pred.time, r.meas.time, "t"]]);
+    art.appendChild(tb);
+    var ft = document.createElement("footer");
+    [["show", "차트에 표시"], ["cal", "보정에 반영"]].forEach(function (c) {
+      var lb = document.createElement("label"); lb.className = "switch small";
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!r[c[0]]; cb.dataset.act = c[0];
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(" " + c[1])); ft.appendChild(lb);
+    });
+    var bs = document.createElement("span"); bs.className = "btns";
+    [["load", "레시피 불러오기", ""], ["del", "삭제", " danger"]].forEach(function (c) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn" + c[2]; b.dataset.act = c[0]; b.textContent = c[1]; bs.appendChild(b);
+    });
+    ft.appendChild(bs); art.appendChild(ft);
+    return art;
+  }
+  function renderLog() {
+    if (!REC) return;
+    var st = document.getElementById("log-store");
+    st.textContent = (REC.mode === "db" ? "계정 저장소에 저장돼요. 이 시뮬레이터를 연 다른 기기에서도 같은 기록이 보여요."
+      : REC.connecting ? "계정 저장소에 연결하는 중이에요…"
+      : "이 기기(브라우저)에 저장돼요. 다른 기기로 옮기거나 보관하려면 백업 파일을 저장하세요.") + (REC.note ? " " + REC.note : "");
+    var mg = document.getElementById("log-migrate-row");
+    mg.hidden = !(REC.mode === "db" && REC.localOnly > 0);
+    document.getElementById("log-migrate").textContent = "이 기기에만 있는 기록 " + REC.localOnly + "개를 계정으로 옮기기";
+    document.getElementById("log-json").disabled = document.getElementById("log-csv").disabled = !REC.list.length;
+    document.querySelectorAll("#seg-logf button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === LOGF)); });
+    renderCal();
+    var box = document.getElementById("reclist"); box.innerHTML = "";
+    var shown = 0;
+    for (var i = REC.list.length - 1; i >= 0; i--) {
+      var r = REC.list[i];
+      if (LOGF !== "all" && r.serve !== LOGF) continue;
+      box.appendChild(recCard(r, i + 1)); shown++;
+    }
+    if (!shown) {
+      var p = document.createElement("p"); p.className = "empty";
+      p.textContent = REC.list.length ? "이 메뉴의 기록이 없어요." : "아직 기록이 없어요. 추출한 뒤 결과 화면의 '추출 차트 · 실측 비교'에서 음료 무게와 TDS를 넣고 저장하세요.";
+      box.appendChild(p);
+    }
+  }
+  function findRec(id) { for (var i = 0; i < REC.list.length; i++) if (REC.list[i].id === id) return REC.list[i]; return null; }
+  function loadRecord(r) {
+    serve = r.serve; inv.on = false; inv.target = null;
+    state = sanitizeRecipe(r.recipe, r.serve === "ice" ? DEFAULT_ICE : DEFAULT); states[serve] = state; baseline = baselines[serve];
+    buildGrind(); buildRatio();
+    document.getElementById("m-tds").value = r.meas.tds; document.getElementById("m-bev").value = Math.round(r.meas.bev * 10) / 10;
+    document.getElementById("m-time").value = r.meas.time ? mmss(r.meas.time) : ""; document.getElementById("m-memo").value = r.memo;
+    document.getElementById("m-saved").hidden = true;
+    render(); setChartTab("bcc"); showView(MQ.matches ? "results" : "sim", true); flash("summary");
+  }
+  document.getElementById("reclist").addEventListener("change", function (e) {
+    var cb = e.target, art = cb.closest(".rec"); if (!cb.dataset.act || !art) return;
+    var patch = {}; patch[cb.dataset.act] = cb.checked;
+    if (cb.dataset.act === "cal" && cb.checked && !calState.on) { calState.on = true; LS.set("calOn", "1"); }
+    STORE.update(art.dataset.id, patch).then(function () { logMsg(""); }, function (er) { cb.checked = !cb.checked; logMsg("바꾸지 못했어요. " + errText(er)); });
+  });
+  document.getElementById("reclist").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]"), art = b && b.closest(".rec"); if (!art) return;
+    var r = findRec(art.dataset.id); if (!r) return;
+    if (b.dataset.act === "load") { loadRecord(r); return; }
+    if (!b.classList.contains("armed")) {   // 실수 방지: 한 번 더 눌러야 삭제
+      b.classList.add("armed"); b.textContent = "한 번 더 누르면 삭제";
+      setTimeout(function () { b.classList.remove("armed"); b.textContent = "삭제"; }, 3000);
+      return;
+    }
+    STORE.remove(r.id).then(function () { logMsg(""); }, function (er) { logMsg("삭제하지 못했어요. " + errText(er)); });
+  });
+  document.querySelectorAll("#seg-logf button").forEach(function (b) {
+    b.addEventListener("click", function () { LOGF = b.dataset.v; renderLog(); });
+  });
+  document.getElementById("cal-on").addEventListener("change", function () {
+    calState.on = this.checked; LS.set("calOn", calState.on ? "1" : "0"); render(); renderLog();
+  });
+  document.getElementById("log-new").addEventListener("click", function () {
+    setChartTab("bcc"); showView(MQ.matches ? "results" : "sim", true);
+    var inp = document.getElementById("m-bev");
+    setTimeout(function () { inp.scrollIntoView({ block: "center" }); try { inp.focus({ preventScroll: true }); } catch (er) { inp.focus(); } }, 50);
+  });
+  document.getElementById("log-migrate").addEventListener("click", function () {
+    var L = loadLocal(), chain = Promise.resolve(), btn = this;
+    btn.disabled = true;
+    L.forEach(function (r) { chain = chain.then(function () { return REC.db.collection("brews").doc(r.id).set(r); }); });
+    chain.then(function () {
+      writeLocal([]); REC.localOnly = 0; btn.disabled = false; logMsg("이 기기 기록 " + L.length + "개를 계정으로 옮겼어요."); renderLog();
+    }, function (er) { btn.disabled = false; logMsg("옮기지 못했어요. " + errText(er)); });
+  });
+
+  /* ---------- 내보내기·가져오기 ---------- */
+  function saveFile(name, text, mime) {
+    if (DL) return DL.save({ filename: name, data: text }).then(function () { return true; }, function (e) { if (e && e.code === "declined") return false; throw e; });
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: mime })), a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+      return Promise.resolve(true);
+    } catch (e) { return Promise.reject(e); }
+  }
+  function csvCell(v) {
+    v = v == null ? "" : String(v);
+    if (/^[=+\-@]/.test(v)) v = "'" + v;   // 엑셀 수식으로 해석되지 않게
+    return '"' + v.replace(/"/g, '""') + '"';
+  }
+  document.getElementById("log-csv").addEventListener("click", function () {
+    var H = ["날짜", "메뉴", "추출 방식", "원두·메모", "가공", "로스팅", "드리퍼", "필터", "그라인더", "분쇄", "물 온도(°C)", "원두(g)", "뜸(g)",
+      "붓기(차수별 g@시작)", "총 물(g)", "추출 후 물(g)", "얼음(g)", "예상 수율(%)", "실측 수율(%)", "예상 농도(%)", "실측 농도(%)",
+      "예상 음료(g)", "실측 음료(g)", "예상 시간", "실측 시간", "보정에 반영"];
+    var rows = [H.map(csvCell).join(",")];
+    REC.list.forEach(function (r) {
+      var rc = r.recipe, G = GRINDERS[rc.grinder], d = new Date(r.ts);
+      rows.push([ymd(d) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
+        r.serve === "ice" ? "아이스" : "핫", rc.mode === "hand" ? "핸드드립" : "푸어스테디", r.memo, procName(rc), roastName(rc.roast),
+        DRIPPERS[rc.dripper].name, FILTERS[rc.filter].name, G.name, rc.grinder === "um" ? Math.round(rc.grind) : G.show(G.fromUm(rc.grind)),
+        rc.temp, rc.dose, rc.bloomW, rc.pourList.map(function (p) { return fmtG(p.w) + "@" + mmss(p.t); }).join(" / "), Math.round(totalW(rc)),
+        rc.bypass || 0, r.serve === "ice" ? rc.iceG : 0, r.pred.pe != null ? r.pred.pe.toFixed(2) : "", recPE(r).toFixed(2),
+        r.pred.tds != null ? r.pred.tds.toFixed(3) : "", r.meas.tds, r.pred.bev != null ? Math.round(r.pred.bev) : "", r.meas.bev,
+        r.pred.time ? mmss(r.pred.time) : "", r.meas.time ? mmss(r.meas.time) : "", r.cal ? "예" : "아니오"].map(csvCell).join(","));
+    });
+    saveFile("추출기록_" + ymd(new Date()) + ".csv", "﻿" + rows.join("\r\n"), "text/csv").then(function (ok) {
+      logMsg(ok ? "CSV 파일을 저장했어요. 엑셀에서 바로 열 수 있어요." : "");
+    }, function () { logMsg("파일을 저장하지 못했어요. 이 화면에서는 파일 저장이 막혀 있을 수 있어요."); });
+  });
+  document.getElementById("log-json").addEventListener("click", function () {
+    var text = JSON.stringify({ app: "brew-sim", v: 1, exported: new Date().toISOString(), records: REC.list }, null, 1);
+    saveFile("추출기록_백업_" + ymd(new Date()) + ".json", text, "application/json").then(function (ok) {
+      logMsg(ok ? "백업 파일을 저장했어요. 다른 기기에서 '백업 불러오기'로 가져올 수 있어요." : "");
+    }, function () { logMsg("파일을 저장하지 못했어요. 이 화면에서는 파일 저장이 막혀 있을 수 있어요."); });
+  });
+  document.getElementById("log-import").addEventListener("click", function () { document.getElementById("log-file").click(); });
+  document.getElementById("log-file").addEventListener("change", function () {
+    var f = this.files && this.files[0], input = this; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      input.value = "";
+      var arr;
+      try { var o = JSON.parse(String(rd.result)); arr = Array.isArray(o) ? o : o && Array.isArray(o.records) ? o.records : null; } catch (e) { arr = null; }
+      if (!arr) { logMsg("백업 파일을 읽지 못했어요. 이 앱에서 저장한 .json 파일인지 확인하세요."); return; }
+      var have = {}; REC.list.forEach(function (r) { have[r.id] = 1; });
+      var add = arr.slice(0, 2000).map(sanitizeRec).filter(function (r) { return r && !have[r.id]; });
+      var skip = arr.length - add.length;
+      if (!add.length) { logMsg("새로 가져올 기록이 없어요" + (skip ? "(이미 있거나 읽을 수 없는 기록 " + skip + "개)." : ".")); return; }
+      var done;
+      if (REC.mode === "db") {
+        var chain = Promise.resolve();
+        add.forEach(function (r) { chain = chain.then(function () { return REC.db.collection("brews").doc(r.id).set(r); }); });
+        done = chain;
+      } else {
+        var L = loadLocal().concat(add);
+        done = writeLocal(L) ? (onRecs(L), Promise.resolve()) : localFail();
+      }
+      done.then(function () { logMsg(add.length + "개를 가져왔어요" + (skip ? "(이미 있거나 읽을 수 없는 " + skip + "개 제외)." : ".")); },
+        function (er) { logMsg("가져오지 못했어요. " + errText(er)); });
+    };
+    rd.onerror = function () { input.value = ""; logMsg("파일을 읽지 못했어요."); };
+    rd.readAsText(f);
+  });
+
+  /* ---------- 화면 전환: 데스크톱(시뮬레이터·기록·문제 해결·노트) / 모바일(레시피·결과·기록·문제 해결·노트) ---------- */
+  var MQ = window.matchMedia("(max-width: 900px)");
+  var VIEWS = ["sim", "recipe", "results", "log", "trouble", "notes"];
+  function normView(v) {
+    if (VIEWS.indexOf(v) < 0) v = "sim";
+    if (!MQ.matches && (v === "recipe" || v === "results")) return "sim";
+    if (MQ.matches && v === "sim") return "recipe";
+    return v;
+  }
+  function showView(v, setHash) {
+    v = normView(v);
+    var prev = document.body.dataset.view;
+    document.body.dataset.view = v;
+    document.querySelectorAll("[data-nav]").forEach(function (a) {
+      a.setAttribute("aria-current", a.dataset.nav === v ? "page" : "false");
+    });
+    if (setHash && location.hash !== "#" + v) { try { history.replaceState(null, "", "#" + v); } catch (e) {} }
+    if (prev !== v) window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", function () { showView(location.hash.slice(1)); });
+  var onMQ = function () { showView(document.body.dataset.view); };
+  if (MQ.addEventListener) MQ.addEventListener("change", onMQ); else if (MQ.addListener) MQ.addListener(onMQ);
+  document.getElementById("mbar-go").addEventListener("click", function () { showView("results", true); });
+
+  function setChartTab(t) {
+    document.querySelectorAll(".ctabs button").forEach(function (b) {
+      var on = b.dataset.tab === t;
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+      document.getElementById("cp-" + b.dataset.tab).hidden = !on;
+    });
+  }
+  document.querySelectorAll(".ctabs button").forEach(function (b, i, all) {
+    b.addEventListener("click", function () { setChartTab(b.dataset.tab); });
+    b.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      var n = all[(i + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+      setChartTab(n.dataset.tab); n.focus();
+    });
+  });
+  setChartTab("taste");
+  showView(location.hash.slice(1));
+  initRecords();
+
+  render();
+})();
+</script>
+
+<script>
+/* 설치형 앱: 오프라인 캐시(서비스워커), 설치 버튼, 아이폰 설치 안내, 업데이트 알림 */
+(function () {
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var btn = document.getElementById("btn-install"), deferred = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; btn.hidden = false; });
+  btn.addEventListener("click", function () {
+    if (!deferred) return; deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; btn.hidden = true; }, function () {});
+  });
+  window.addEventListener("appinstalled", function () { btn.hidden = true; });
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var hint = document.getElementById("ios-hint");
+  if (ios && !standalone && !store.get("iosHintClosed")) hint.hidden = false;
+  document.getElementById("ios-hint-x").addEventListener("click", function () { hint.hidden = true; store.set("iosHintClosed", "1"); });
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (hadController) document.getElementById("upd-toast").hidden = false;
+      hadController = true;
+    });
+    document.getElementById("upd-go").addEventListener("click", function () { location.reload(); });
+    window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
